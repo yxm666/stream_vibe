@@ -1,0 +1,34 @@
+name: ClaudeIsland
+options:
+  bundleIdPrefix: com.claudeisland.app
+  deploymentTarget:
+    macOS: "13.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    APPLICATION_EXTENSION_API_ONLY: false
+    CLANG_ENABLE_MODULES: true
+    SWIFT_VERSION: "5.9"
+
+targets:
+  ClaudeIslandApp:
+    type: application
+    platform: macOS
+    sources: [Sources]
+    info:
+      path: Sources/Info.plist
+      properties:
+        LSMinimumSystemVersion: "13.0"
+        LSUIElement: true   # Run without menu bar item or dock icon
+        NSMainStoryboardFile: ""
+    settings:
+      base:
+        INFOPLIST_KEY_NSHumanReadableCopyright: "Claude Island"
+        CODE_SIGN_ENTITLEMENTS: ClaudeIsland.entitlements
+        HARDENED_RUNTIME: false
+        SWIFT_FORCE_STATIC_LINK_STDLIB: false
+        ENABLE_HARDENED_RUNTIME: false
+    entitlements:
+      path: ClaudeIsland.entitlements
+    dependencies: []
+    preBuildScripts: []
