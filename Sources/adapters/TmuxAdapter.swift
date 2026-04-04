@@ -5,6 +5,11 @@ import Foundation
 final class TmuxAdapter: BaseAdapter, TerminalAdapter {
     let terminalType: TerminalType = .tmux
 
+    static let capabilities: TerminalCapability = [
+        .discoverSessions, .sendKeys, .focusToPane,
+        .monitorRealTime, .killSession
+    ]
+
     // MARK: - Session Discovery
 
     func discoverSessions() async -> [Session] {

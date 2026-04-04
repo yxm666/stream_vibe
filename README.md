@@ -1,4 +1,4 @@
-# Claude Island
+# Stream Vibe
 
 A macOS Dynamic Island-style overlay for managing AI coding agents and the terminal sessions behind them.
 
@@ -31,7 +31,7 @@ A macOS Dynamic Island-style overlay for managing AI coding agents and the termi
 
 ```bash
 swift build
-swift run ClaudeIslandApp
+swift run StreamVibeApp
 ```
 
 ## Architecture
@@ -52,7 +52,7 @@ swift run ClaudeIslandApp
 
 The app listens on:
 
-`~/Library/Application Support/ClaudeIsland/agent-bridge.sock`
+`~/Library/Application Support/StreamVibe/agent-bridge.sock`
 
 Send newline-delimited JSON messages, for example:
 
@@ -63,7 +63,7 @@ Send newline-delimited JSON messages, for example:
 
 User actions in the overlay are appended to:
 
-`~/Library/Application Support/ClaudeIsland/bridge-outbox.jsonl`
+`~/Library/Application Support/StreamVibe/bridge-outbox.jsonl`
 
 Use `scripts/demo-agent-flow.sh` to push a sample sequence into the socket once the app is running.
 
@@ -75,9 +75,9 @@ This repo now includes project-level Claude Code hooks in:
 
 The hook command is:
 
-`python3 .claude/hooks/claude-island-hook.py`
+`python3 .claude/hooks/stream-vibe-hook.py`
 
-It converts Claude Code hook payloads into Claude Island bridge events for:
+It converts Claude Code hook payloads into Stream Vibe bridge events for:
 
 - `SessionStart`
 - `UserPromptSubmit`
@@ -92,20 +92,20 @@ Run the helper once after checkout:
 ./scripts/install-claude-hooks.sh
 ```
 
-If you want Claude Island to handle `Allow / Deny / Reply` by sending keys back into the live terminal, export these before launching Claude Code:
+If you want Stream Vibe to handle `Allow / Deny / Reply` by sending keys back into the live terminal, export these before launching Claude Code:
 
 ```bash
-export CLAUDE_ISLAND_TERMINAL_TYPE=ghostty
-export CLAUDE_ISLAND_SESSION_ID=ghostty-<window-id>
+export STREAM_VIBE_TERMINAL_TYPE=ghostty
+export STREAM_VIBE_SESSION_ID=ghostty-<window-id>
 ```
 
-When terminal mapping is unavailable, Claude Island still records the action in `bridge-outbox.jsonl` so another helper can consume it.
+When terminal mapping is unavailable, Stream Vibe still records the action in `bridge-outbox.jsonl` so another helper can consume it.
 
-Claude Island now also tries to infer terminal links automatically from pane cwd, terminal title, project name, and agent provider, so manual mapping is no longer required in the common tmux / WezTerm / Ghostty cases.
+Stream Vibe now also tries to infer terminal links automatically from pane cwd, terminal title, project name, and agent provider, so manual mapping is no longer required in the common tmux / WezTerm / Ghostty cases.
 
 ## Codex Hook Integration
 
-This machine already exposes Codex CLI hook support through `~/.codex/hooks.json`, and Claude Island now includes a Codex bridge hook at:
+This machine already exposes Codex CLI hook support through `~/.codex/hooks.json`, and Stream Vibe now includes a Codex bridge hook at:
 
 `./.codex/hooks/codex-island-hook.py`
 
@@ -115,7 +115,7 @@ Install it with:
 ./scripts/install-codex-hooks.sh
 ```
 
-That installer merges the Claude Island hook into `~/.codex/hooks.json` for:
+That installer merges the Stream Vibe hook into `~/.codex/hooks.json` for:
 
 - `SessionStart`
 - `UserPromptSubmit`
@@ -135,7 +135,7 @@ Enable them with:
 ./scripts/install-gemini-hooks.sh
 ```
 
-Once `gemini` is installed, launch it from this project directory and Claude Island will receive `SessionStart`, `BeforeAgent`, `BeforeTool`, `AfterTool`, `AfterAgent`, `Notification`, and `SessionEnd` events.
+Once `gemini` is installed, launch it from this project directory and Stream Vibe will receive `SessionStart`, `BeforeAgent`, `BeforeTool`, `AfterTool`, `AfterAgent`, `Notification`, and `SessionEnd` events.
 
 ## Notch-Aware Layout
 
@@ -145,7 +145,7 @@ The compact notch bar now derives its geometry directly from macOS screen APIs i
 - `NSScreen.auxiliaryTopLeftArea`
 - `NSScreen.auxiliaryTopRightArea`
 
-Claude Island uses those runtime values to determine:
+Stream Vibe uses those runtime values to determine:
 
 - how wide the real notch gap is
 - how much left-side and right-side space is actually available

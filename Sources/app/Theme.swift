@@ -21,6 +21,7 @@ enum Theme {
     static let statusRed = Color(red: 1.0, green: 0.42, blue: 0.42)
     static let statusBlue = Color(red: 0.35, green: 0.72, blue: 1.0)
     static let statusOrange = Color(red: 1.0, green: 0.63, blue: 0.30)
+    static let statusPurple = Color(red: 0.70, green: 0.50, blue: 1.0)
     static let statusGray = Color.gray
 
     // Typography

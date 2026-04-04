@@ -32,7 +32,7 @@ final class AgentResponseWriter {
                 try handle.write(contentsOf: data)
             }
         } catch {
-            NSLog("ClaudeIsland: failed to write response outbox: \(error.localizedDescription)")
+            NSLog("StreamVibe: failed to write response outbox: \(error.localizedDescription)")
         }
     }
 }

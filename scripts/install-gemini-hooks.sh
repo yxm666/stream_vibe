@@ -14,6 +14,6 @@ Gemini CLI project hooks are configured at:
 Once Gemini CLI is installed, start it from this project directory.
 
 Optional terminal mapping:
-  export CLAUDE_ISLAND_TERMINAL_TYPE=ghostty
-  export CLAUDE_ISLAND_SESSION_ID=ghostty-<window-id>
+  export STREAM_VIBE_TERMINAL_TYPE=ghostty
+  export STREAM_VIBE_SESSION_ID=ghostty-<window-id>
 EOF

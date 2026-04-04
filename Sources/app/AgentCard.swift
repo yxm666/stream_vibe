@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// Agent task row styled to match the expanded notch panel.
+/// Agent card matching Vibe Island's compact design.
 struct AgentCard: View {
     let run: AgentRun
     let canFocus: Bool
+    let canInterrupt: Bool
     let onFocus: () -> Void
     let onInterrupt: () -> Void
     let onApprove: (Bool) -> Void
@@ -12,166 +13,203 @@ struct AgentCard: View {
     @State private var answerText = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top, spacing: 14) {
-                Circle()
-                    .fill(statusColor.opacity(0.14))
-                    .frame(width: 38, height: 38)
-                    .overlay(AgentGlyph().scaleEffect(0.72))
-
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(run.title)
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
+        VStack(alignment: .leading, spacing: 6) {
+            // Row 1: Title + Provider + Terminal + Time
+            HStack(alignment: .center, spacing: 10) {
+                Text(run.title)
+                    .font(.system(size: 14, weight: .semibold, design: .rounded))
                     .foregroundColor(Theme.textPrimary)
                     .lineLimit(1)
 
-                    Text(run.latestMessage ?? run.detail ?? run.status.displayLabel)
-                        .font(.system(size: 13, weight: .medium, design: .rounded))
-                        .foregroundColor(Theme.textSecondary)
-                        .lineLimit(2)
-                }
+                Spacer()
 
-                Spacer(minLength: 12)
-
-                HStack(spacing: 8) {
+                HStack(spacing: 6) {
                     chip(run.provider.displayName)
-
                     if let terminalLink = run.terminalLink {
                         chip(terminalLink.terminalType.displayName)
                     }
-
-                    chip(run.status.displayLabel, tint: statusColor.opacity(0.18))
                     chip(relativeTime)
                 }
             }
 
-            if !run.plan.isEmpty {
-                HStack(spacing: 8) {
-                    ForEach(Array(run.plan.prefix(3).enumerated()), id: \.offset) { index, step in
-                        Text(step)
-                            .font(Theme.capsuleFont)
-                            .foregroundColor(index == 0 ? Theme.textPrimary : Theme.textSecondary)
-                            .lineLimit(1)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 8)
-                            .background(Theme.inlinePanel)
-                            .clipShape(Capsule())
-                    }
-                }
+            // Row 2: User prompt / description
+            if let msg = run.latestMessage, !msg.isEmpty {
+                Text(msg)
+                    .font(.system(size: 12, weight: .regular, design: .rounded))
+                    .foregroundColor(Theme.textMuted)
+                    .lineLimit(1)
             }
 
+            // Row 3: Current action (blue link style)
+            if (run.status == .running || run.status == .starting),
+               let action = run.currentAction, !action.isEmpty {
+                Text(action)
+                    .font(.system(size: 12, weight: .medium, design: .rounded))
+                    .foregroundColor(Theme.statusBlue)
+                    .lineLimit(1)
+            }
+
+            // Approval section
             if let approval = run.pendingApproval {
                 approvalSection(approval)
             }
 
+            // Question section
             if let question = run.pendingQuestion {
                 questionSection(question)
             }
 
+            // Footer: Jump + Stop
             footer
         }
-        .padding(16)
+        .padding(12)
         .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(Theme.cardBackground)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(run.hasPendingInteraction ? Theme.statusYellow.opacity(0.08) : Theme.cardBackground)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(Theme.borderColor.opacity(0.45), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(run.hasPendingInteraction ? Theme.statusYellow.opacity(0.5) : Color.clear, lineWidth: 1)
         )
     }
 
-    private func approvalSection(_ approval: ApprovalRequest) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(approval.summary)
-                .font(Theme.bodyFont)
-                .foregroundColor(Theme.textPrimary)
+    // MARK: - Approval
 
-            if let command = approval.command, !command.isEmpty {
-                Text(command)
-                    .font(Theme.codeFont)
-                    .foregroundColor(Theme.textSecondary)
-                    .padding(12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Theme.inlinePanel)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    private func approvalSection(_ approval: ApprovalRequest) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(Theme.statusYellow)
+                    .font(.system(size: 12))
+                Text(approval.summary)
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundColor(Theme.textPrimary)
+                Spacer()
             }
 
-            HStack(spacing: 10) {
-                primaryButton("Allow", fill: Theme.statusBlue) {
-                    onApprove(true)
+            if let files = approval.files, !files.isEmpty {
+                ForEach(files.prefix(1), id: \.path) { file in
+                    HStack(spacing: 6) {
+                        Image(systemName: "doc.text.fill")
+                            .font(.system(size: 10))
+                            .foregroundStyle(Theme.textMuted)
+                        Text(URL(fileURLWithPath: file.path).lastPathComponent)
+                            .font(.system(size: 11, weight: .medium, design: .rounded))
+                            .foregroundColor(Theme.textPrimary)
+                        Spacer()
+                        if let add = file.additions, add > 0 {
+                            Text("+\(add)")
+                                .font(.system(size: 10, weight: .medium, design: .rounded))
+                                .foregroundColor(Theme.statusGreen)
+                        }
+                        if let del = file.deletions, del > 0 {
+                            Text("-\(del)")
+                                .font(.system(size: 10, weight: .medium, design: .rounded))
+                                .foregroundColor(Theme.statusRed)
+                        }
+                    }
+                    .padding(6)
+                    .background(Theme.inlinePanel)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
-                primaryButton("Deny", fill: Theme.statusRed) {
+            }
+
+            HStack(spacing: 8) {
+                shortcutButton("Deny 拒绝", shortcut: approval.denyShortcut ?? "⌘N", fill: Color.white.opacity(0.1)) {
                     onApprove(false)
                 }
-            }
-        }
-    }
-
-    private func questionSection(_ question: QuestionRequest) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(question.prompt)
-                .font(Theme.bodyFont)
-                .foregroundColor(Theme.textPrimary)
-
-            HStack(spacing: 10) {
-                TextField(question.placeholder ?? "Type a reply", text: $answerText)
-                    .textFieldStyle(.plain)
-                    .font(Theme.bodyFont)
-                    .foregroundColor(Theme.textPrimary)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .background(Theme.inlinePanel)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-
-                primaryButton("Send", fill: Theme.statusBlue) {
-                    onAnswer(answerText)
-                    answerText = ""
+                shortcutButton("Allow 允许", shortcut: approval.allowShortcut ?? "⌘Y", fill: Theme.statusBlue) {
+                    onApprove(true)
                 }
             }
         }
     }
 
-    private var footer: some View {
-        HStack(spacing: 10) {
-            if canFocus {
-                ghostButton("Open Terminal", action: onFocus)
-            }
+    // MARK: - Question
 
-            if run.status == .running || run.status == .starting {
-                ghostButton("Interrupt", action: onInterrupt)
-            }
+    private func questionSection(_ question: QuestionRequest) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(question.prompt)
+                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .foregroundColor(Theme.textPrimary)
 
-            Spacer()
+            if let options = question.options, !options.isEmpty {
+                VStack(spacing: 6) {
+                    ForEach(options.prefix(2), id: \.value) { option in
+                        shortcutButton(option.label, shortcut: option.shortcut ?? "", fill: Theme.statusBlue) {
+                            onAnswer(option.value)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+            } else {
+                HStack(spacing: 6) {
+                    TextField(question.placeholder ?? "Reply", text: $answerText)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 11, design: .rounded))
+                        .foregroundColor(Theme.textPrimary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Theme.inlinePanel)
+                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
 
-            if let projectPath = run.projectPath {
-                Text(URL(fileURLWithPath: projectPath).lastPathComponent)
-                    .font(Theme.capsuleFont)
-                    .foregroundColor(Theme.textMuted)
-                    .lineLimit(1)
+                    Button("Send") {
+                        onAnswer(answerText)
+                        answerText = ""
+                    }
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(Theme.statusBlue)
+                    .clipShape(Capsule())
+                }
             }
         }
     }
 
-    private func chip(_ title: String, tint: Color = Theme.chipBackground) -> some View {
+    // MARK: - Footer
+
+    private var footer: some View {
+        HStack(spacing: 8) {
+            if canFocus {
+                ghostButton("Jump", action: onFocus)
+            }
+            if canInterrupt {
+                ghostButton("Stop", action: onInterrupt)
+            }
+            Spacer()
+        }
+    }
+
+    // MARK: - Styles
+
+    private func chip(_ title: String) -> some View {
         Text(title)
-            .font(Theme.capsuleFont)
+            .font(.system(size: 10, weight: .medium, design: .rounded))
             .foregroundColor(Theme.textSecondary)
-            .padding(.horizontal, 11)
-            .padding(.vertical, 8)
-            .background(tint)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .background(Theme.chipBackground)
             .clipShape(Capsule())
     }
 
-    private func primaryButton(_ title: String, fill: Color, action: @escaping () -> Void) -> some View {
+    private func shortcutButton(_ title: String, shortcut: String, fill: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title)
-                .font(Theme.buttonFont)
-                .foregroundColor(.white)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 9)
-                .background(fill)
-                .clipShape(Capsule())
+            HStack(spacing: 4) {
+                Text(title)
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .foregroundColor(.white)
+                if !shortcut.isEmpty {
+                    Text(shortcut)
+                        .font(.system(size: 9, weight: .medium, design: .rounded))
+                        .foregroundColor(.white.opacity(0.5))
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(fill)
+            .clipShape(Capsule())
         }
         .buttonStyle(.plain)
     }
@@ -179,10 +217,10 @@ struct AgentCard: View {
     private func ghostButton(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(Theme.buttonFont)
-                .foregroundColor(Theme.textPrimary)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 9)
+                .font(.system(size: 10, weight: .medium, design: .rounded))
+                .foregroundColor(Theme.textSecondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
                 .background(Theme.inlinePanel)
                 .clipShape(Capsule())
         }

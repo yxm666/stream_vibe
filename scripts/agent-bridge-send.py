@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 def default_socket() -> Path:
-    return Path.home() / "Library" / "Application Support" / "ClaudeIsland" / "agent-bridge.sock"
+    return Path.home() / "Library" / "Application Support" / "StreamVibe" / "agent-bridge.sock"
 
 
 def send_payload(socket_path: Path, payload: dict) -> None:
@@ -23,8 +23,8 @@ def send_payload(socket_path: Path, payload: dict) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Send a Claude Island bridge message")
-    parser.add_argument("--socket", default=os.environ.get("CLAUDE_ISLAND_SOCKET", str(default_socket())))
+    parser = argparse.ArgumentParser(description="Send a Stream Vibe bridge message")
+    parser.add_argument("--socket", default=os.environ.get("STREAM_VIBE_SOCKET", str(default_socket())))
     parser.add_argument("--file", help="Read a JSON payload from a file instead of stdin")
     parser.add_argument("--type")
     parser.add_argument("--run-id")

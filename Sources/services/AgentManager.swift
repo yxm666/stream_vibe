@@ -3,20 +3,21 @@ import Foundation
 /// Central state container for agent runs plus terminal linkage.
 @MainActor
 final class AgentManager: ObservableObject {
+    static let shared = AgentManager()
+
     @Published private(set) var runs: [AgentRun] = []
     @Published private(set) var sessions: [Session] = []
 
     let socketPath: String
     let outboxPath: String
 
-    private let composite: CompositeAdapter
     private let bridgeServer: AgentBridgeServer
     private let responseWriter: AgentResponseWriter
     private var refreshTask: Task<Void, Never>?
     private var runsByID: [String: AgentRun] = [:]
+    private var isStarted = false
 
-    init(composite: CompositeAdapter) {
-        self.composite = composite
+    init() {
         self.bridgeServer = AgentBridgeServer()
         self.responseWriter = AgentResponseWriter()
         self.socketPath = bridgeServer.socketURL.path
@@ -33,25 +34,63 @@ final class AgentManager: ObservableObject {
     }
 
     func start() {
+        guard !isStarted else { return }
+        isStarted = true
+
+        // Auto-discover and register terminal adapters
+        AdapterRegistry.shared.autoDiscover()
+
         bridgeServer.start()
         startSessionRefreshLoop()
     }
 
     func stop() {
+        guard isStarted else { return }
+        isStarted = false
         refreshTask?.cancel()
         refreshTask = nil
         bridgeServer.stop()
     }
 
+    // MARK: - Jump
+
+    /// Jump to the terminal session linked to this run.
+    /// Uses capability-aware routing: pane-level focus if available,
+    /// otherwise window-level, with graceful fallback.
     func focus(_ run: AgentRun) async {
-        guard let session = linkedSession(for: run),
-              let adapter = composite.adapter(for: session) else { return }
-        await adapter.focusSession(session)
+        guard let session = linkedSession(for: run) else {
+            AgentDebugLogger.log("jump.noSession run=\(run.id)")
+            return
+        }
+
+        let caps = AdapterRegistry.shared.capabilities(for: session.terminalType)
+
+        // Try pane-level focus first
+        if caps.contains(.focusToPane),
+           let adapter = AdapterRegistry.shared.adapter(for: session) {
+            AgentDebugLogger.log("jump.paneFocus session=\(session.id) type=\(session.terminalType.rawValue)")
+            await adapter.focusSession(session)
+            return
+        }
+
+        // Fallback to window-level focus
+        if caps.contains(.focusToWindow),
+           let adapter = AdapterRegistry.shared.adapter(for: session) {
+            AgentDebugLogger.log("jump.windowFocus session=\(session.id) type=\(session.terminalType.rawValue)")
+            await adapter.focusSession(session)
+            return
+        }
+
+        // Last resort: just activate the terminal app
+        AgentDebugLogger.log("jump.fallback session=\(session.id)")
+        activateTerminalApp(session.terminalType)
     }
 
     func interrupt(_ run: AgentRun) async {
         guard let session = linkedSession(for: run),
-              let adapter = composite.adapter(for: session) else { return }
+              let adapter = AdapterRegistry.shared.adapter(for: session) else { return }
+        let caps = AdapterRegistry.shared.capabilities(for: session.terminalType)
+        guard caps.contains(.sendKeys) else { return }
         _ = await adapter.execute(QuickCommand(label: "Ctrl+C", template: .interrupt), in: session)
         await refreshSessions()
     }
@@ -71,13 +110,16 @@ final class AgentManager: ObservableObject {
 
         Task {
             if let session = linkedSession(for: run),
-               let adapter = composite.adapter(for: session) {
-                let reply = approved ? "y" : "n"
-                _ = await adapter.execute(
-                    QuickCommand(label: approved ? "Approve" : "Deny", template: .sendKeys("\(reply)\n")),
-                    in: session
-                )
-                await refreshSessions()
+               let adapter = AdapterRegistry.shared.adapter(for: session) {
+                let caps = AdapterRegistry.shared.capabilities(for: session.terminalType)
+                if caps.contains(.sendKeys) {
+                    let reply = approved ? "y" : "n"
+                    _ = await adapter.execute(
+                        QuickCommand(label: approved ? "Approve" : "Deny", template: .sendKeys("\(reply)\n")),
+                        in: session
+                    )
+                    await refreshSessions()
+                }
             }
         }
 
@@ -108,12 +150,15 @@ final class AgentManager: ObservableObject {
 
         Task {
             if let session = linkedSession(for: run),
-               let adapter = composite.adapter(for: session) {
-                _ = await adapter.execute(
-                    QuickCommand(label: "Reply", template: .sendKeys("\(trimmed)\n")),
-                    in: session
-                )
-                await refreshSessions()
+               let adapter = AdapterRegistry.shared.adapter(for: session) {
+                let caps = AdapterRegistry.shared.capabilities(for: session.terminalType)
+                if caps.contains(.sendKeys) {
+                    _ = await adapter.execute(
+                        QuickCommand(label: "Reply", template: .sendKeys("\(trimmed)\n")),
+                        in: session
+                    )
+                    await refreshSessions()
+                }
             }
         }
 
@@ -123,6 +168,8 @@ final class AgentManager: ObservableObject {
             current.latestMessage = trimmed
         }
     }
+
+    // MARK: - Session Refresh
 
     private func startSessionRefreshLoop() {
         refreshTask?.cancel()
@@ -136,10 +183,11 @@ final class AgentManager: ObservableObject {
     }
 
     private func refreshSessions() async {
-        await composite.refreshAll()
-        sessions = composite.allSessions
+        sessions = await AdapterRegistry.shared.discoverAllSessions()
         refreshInferredTerminalLinks()
     }
+
+    // MARK: - Bridge Message Handling
 
     private func apply(_ message: AgentBridgeMessage) {
         AgentDebugLogger.log("manager.apply type=\(message.type.rawValue) run=\(message.runID) title=\(message.title ?? "-")")
@@ -159,6 +207,8 @@ final class AgentManager: ObservableObject {
             terminalLink: message.terminal,
             plan: message.plan ?? [],
             latestMessage: message.latestMessage,
+            currentAction: nil,
+            recentActivities: [],
             pendingApproval: message.approval,
             pendingQuestion: message.question,
             lastError: message.error,
@@ -173,6 +223,16 @@ final class AgentManager: ObservableObject {
         if let terminal = message.terminal { run.terminalLink = terminal }
         if let plan = message.plan { run.plan = plan }
         if let latestMessage = message.latestMessage { run.latestMessage = latestMessage }
+        if let currentAction = message.currentAction { run.currentAction = currentAction }
+        if let activity = message.activity {
+            run.recentActivities.insert(activity, at: 0)
+            if run.recentActivities.count > 5 {
+                run.recentActivities.removeLast()
+            }
+        }
+        if let activities = message.activities {
+            run.recentActivities = activities.prefix(5).map { $0 }
+        }
         if let timestamp = message.timestamp { run.lastUpdated = timestamp } else { run.lastUpdated = .now }
 
         switch message.type {
@@ -214,6 +274,8 @@ final class AgentManager: ObservableObject {
         publishRuns()
     }
 
+    // MARK: - Internal Helpers
+
     private func updateRun(_ id: String, mutate: (inout AgentRun) -> Void) {
         guard var run = runsByID[id] else { return }
         mutate(&run)
@@ -224,10 +286,24 @@ final class AgentManager: ObservableObject {
 
     private func publishRuns() {
         runs = runsByID.values.sorted { lhs, rhs in
-            if lhs.status.sortPriority != rhs.status.sortPriority {
-                return lhs.status.sortPriority < rhs.status.sortPriority
+            // Priority: waiting > running > failed > completed
+            let lhsPriority = runPriority(lhs)
+            let rhsPriority = runPriority(rhs)
+            if lhsPriority != rhsPriority {
+                return lhsPriority < rhsPriority
             }
             return lhs.lastUpdated > rhs.lastUpdated
+        }
+    }
+
+    private func runPriority(_ run: AgentRun) -> Int {
+        if run.hasPendingInteraction { return 0 }  // Waiting for approval/answer
+        switch run.status {
+        case .running, .starting: return 1
+        case .failed: return 2
+        case .completed: return 3
+        case .idle: return 4
+        case .waitingApproval, .waitingInput: return 0
         }
     }
 
@@ -331,5 +407,26 @@ final class AgentManager: ObservableObject {
     private func normalizedPath(_ path: String?) -> String? {
         guard let path, !path.isEmpty else { return nil }
         return URL(fileURLWithPath: path).standardizedFileURL.path.lowercased()
+    }
+
+    private func activateTerminalApp(_ type: TerminalType) {
+        let appName: String
+        switch type {
+        case .wezterm: appName = "WezTerm"
+        case .tmux: return // tmux has no GUI to activate
+        case .iterm2: appName = "iTerm2"
+        case .terminal: appName = "Terminal"
+        case .ghostty: appName = "Ghostty"
+        case .warp: appName = "Warp"
+        case .vscode: appName = "Visual Studio Code"
+        case .cursor: appName = "Cursor"
+        }
+        let script = """
+            tell application "\(appName)" to activate
+        """
+        let process = Process()
+        process.executableURL = URL(filePath: "/usr/bin/osascript")
+        process.arguments = ["-e", script]
+        try? process.run()
     }
 }

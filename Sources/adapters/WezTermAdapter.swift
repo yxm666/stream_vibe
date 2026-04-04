@@ -5,6 +5,11 @@ import Foundation
 final class WezTermAdapter: BaseAdapter, TerminalAdapter {
     let terminalType: TerminalType = .wezterm
 
+    static let capabilities: TerminalCapability = [
+        .discoverSessions, .sendKeys, .focusToPane,
+        .monitorRealTime, .killSession
+    ]
+
     private struct WezPaneInfo: Codable {
         let tab_id: UUID
         let pane_id: UInt64

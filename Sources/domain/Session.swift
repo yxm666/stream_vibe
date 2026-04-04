@@ -21,9 +21,12 @@ struct Session: Identifiable, Equatable {
 enum TerminalType: String, Codable {
     case wezterm
     case tmux
-    case iterm2      // Future
-    case terminal    // Future
-    case ghostty     // Future
+    case iterm2
+    case terminal
+    case ghostty
+    case warp
+    case vscode
+    case cursor
 
     var displayName: String {
         switch self {
@@ -32,6 +35,9 @@ enum TerminalType: String, Codable {
         case .iterm2: return "iTerm2"
         case .terminal: return "Terminal"
         case .ghostty: return "Ghostty"
+        case .warp: return "Warp"
+        case .vscode: return "VS Code"
+        case .cursor: return "Cursor"
         }
     }
 }

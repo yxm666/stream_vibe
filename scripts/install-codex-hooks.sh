@@ -59,6 +59,6 @@ Registered events:
   SessionStart, UserPromptSubmit, Notification, Stop
 
 Optional terminal mapping before running codex:
-  export CLAUDE_ISLAND_TERMINAL_TYPE=ghostty
-  export CLAUDE_ISLAND_SESSION_ID=ghostty-<window-id>
+  export STREAM_VIBE_TERMINAL_TYPE=ghostty
+  export STREAM_VIBE_SESSION_ID=ghostty-<window-id>
 EOF

@@ -24,6 +24,9 @@ struct AgentBridgeMessage: Codable {
     let terminal: AgentTerminalLink?
     let plan: [String]?
     let latestMessage: String?
+    let currentAction: String?
+    let activity: AgentActivity?
+    let activities: [AgentActivity]?
     let approval: ApprovalRequest?
     let question: QuestionRequest?
     let error: String?
@@ -40,6 +43,9 @@ struct AgentBridgeMessage: Codable {
         case terminal
         case plan
         case latestMessage = "latest_message"
+        case currentAction = "current_action"
+        case activity
+        case activities
         case approval
         case question
         case error

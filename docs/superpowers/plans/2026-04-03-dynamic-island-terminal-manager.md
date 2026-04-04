@@ -1,4 +1,4 @@
-# Dynamic Island Terminal Manager (Code Name: "Claude Island")
+# Dynamic Island Terminal Manager (Code Name: "Stream Vibe")
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -17,13 +17,13 @@ Vibe Island uses: pure Swift + SwiftUI overlay + non-focus-stealing window + Uni
 ## File Structure Overview
 
 ```
-claude-island/
+stream-vibe/
 ├── Package.swift                          # Swift package manifest
-├── ClaudeIsland.xcodeproj/                # Xcode project
-├── Sources/ClaudeIslandApp/
-│   ├── ClaudeIslandApp.swift              # App entry point
+├── StreamVibe.xcodeproj/                # Xcode project
+├── Sources/StreamVibeApp/
+│   ├── StreamVibeApp.swift              # App entry point
 │   └── AppDelegate.swift                  # NSApplicationDelegate, overlay setup
-├── Sources/ClaudeIslandCore/
+├── Sources/StreamVibeCore/
 │   ├── Domain/
 │   │   ├── Session.swift                  # Session model
 │   │   ├── SessionState.swift             # State enum (idle, running, error, stopped)
@@ -38,12 +38,12 @@ claude-island/
 │       ├── WezTermAdapter.swift           # WezTerm implementation
 │       ├── TmuxAdapter.swift              # tmux implementation
 │       └── CompositeAdapter.swift         # Multi-adapter coordinator
-├── Sources/ClaudeIslandUI/
+├── Sources/StreamVibeUI/
 │   ├── NotchOverlayView.swift             # Main overlay UI component
 │   ├── SessionCard.swift                  # Individual session card view
 │   ├── ExpandedPanel.swift                # Expanded detail/command panel
 │   └── Theme.swift                        # Color, typography constants
-├── Sources/ClaudeIslandCLI/
+├── Sources/StreamVibeCLI/
 │   └── main.swift                         # Bridge CLI for hooks & manual control
 ├── scripts/
 │   ├── setup-hooks.sh                     # One-time hook installation helper
@@ -58,17 +58,17 @@ Each Swift source is kept small (under ~150 lines) for clarity. Domain models ha
 ### Task 1: Project Scaffolding & Package Manifest
 
 **Files:**
-- Create: `claude-island/Package.swift`
-- Create: `claude-island/scripts/dev-run.sh`
-- Create: `claude-island/.gitignore`
+- Create: `stream-vibe/Package.swift`
+- Create: `stream-vibe/scripts/dev-run.sh`
+- Create: `stream-vibe/.gitignore`
 
 - [ ] **Step 1: Initialize Swift package**
 
 Run in `/Users/yangxinmeng/AIprojects/`:
 
 ```bash
-mkdir -p claude-island && cd claude-island
-swift package init --name ClaudeIsland --type executable
+mkdir -p stream-vibe && cd stream-vibe
+swift package init --name StreamVibe --type executable
 ```
 
 This creates the basic structure. Then replace with our multi-target layout.
@@ -80,30 +80,30 @@ This creates the basic structure. Then replace with our multi-target layout.
 import PackageDescription
 
 let package = Package(
-    name: "ClaudeIsland",
+    name: "StreamVibe",
     platforms: [.macOS(.v13)],
     products: [
-        .executable(name: "ClaudeIslandApp", targets: ["ClaudeIslandApp"]),
-        .library(name: "ClaudeIslandCore", targets: ["ClaudeIslandCore"]),
+        .executable(name: "StreamVibeApp", targets: ["StreamVibeApp"]),
+        .library(name: "StreamVibeCore", targets: ["StreamVibeCore"]),
     ],
     targets: [
         .executableTarget(
-            name: "ClaudeIslandApp",
+            name: "StreamVibeApp",
             dependencies: [
-                "ClaudeIslandCore",
-                "ClaudeIslandUI",
+                "StreamVibeCore",
+                "StreamVibeUI",
             ],
-            path: "Sources/ClaudeIslandApp"
+            path: "Sources/StreamVibeApp"
         ),
         .target(
-            name: "ClaudeIslandCore",
+            name: "StreamVibeCore",
             dependencies: [],
-            path: "Sources/ClaudeIslandCore"
+            path: "Sources/StreamVibeCore"
         ),
         .target(
-            name: "ClaudeIslandUI",
-            dependencies: ["ClaudeIslandCore"],
-            path: "Sources/ClaudeIslandUI"
+            name: "StreamVibeUI",
+            dependencies: ["StreamVibeCore"],
+            path: "Sources/StreamVibeUI"
         ),
     ]
 )
@@ -126,20 +126,20 @@ DerivedData/
 ```bash
 #!/bin/bash
 cd "$(dirname "$0")/.."
-swift build && swift run ClaudeIslandApp
+swift build && swift run StreamVibeApp
 ```
 
 ```bash
-chmod +x claude-island/scripts/dev-run.sh
+chmod +x stream-vibe/scripts/dev-run.sh
 ```
 
 - [ ] **Step 5: Initial commit**
 
 ```bash
-cd /Users/yangxinmeng/AIprojects/claude-island
+cd /Users/yangxinmeng/AIprojects/stream-vibe
 git init
 git add Package.swift .gitignore scripts/dev-run.sh
-git commit -m "feat: scaffold Claude Island dynamic island terminal manager
+git commit -m "feat: scaffold Stream Vibe dynamic island terminal manager
 
 Initial package structure with multi-module Swift layout.
 Supports both SPM CLI and future Xcode app target."
@@ -150,10 +150,10 @@ Supports both SPM CLI and future Xcode app target."
 ### Task 2: Domain Models
 
 **Files:**
-- Create: `claude-island/Sources/ClaudeIslandCore/Domain/Session.swift`
-- Create: `claude-island/Sources/ClaudeIslandCore/Domain/SessionState.swift`
-- Create: `claude-island/Sources/ClaudeIslandCore/Domain/CommandResult.swift`
-- Create: `claude-island/Sources/ClaudeIslandCore/Domain/QuickCommand.swift`
+- Create: `stream-vibe/Sources/StreamVibeCore/Domain/Session.swift`
+- Create: `stream-vibe/Sources/StreamVibeCore/Domain/SessionState.swift`
+- Create: `stream-vibe/Sources/StreamVibeCore/Domain/CommandResult.swift`
+- Create: `stream-vibe/Sources/StreamVibeCore/Domain/QuickCommand.swift`
 
 These are simple value types — no external dependencies.
 
@@ -285,8 +285,8 @@ struct QuickCommand: Identifiable, Equatable {
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /Users/yangxinmeng/AIprojects/claude-island
-git add Sources/ClaudeIslandCore/Domain/*.swift
+cd /Users/yangxinmeng/AIprojects/stream-vibe
+git add Sources/StreamVibeCore/Domain/*.swift
 git commit -m "feat: add domain models for session management
 
 Session, SessionState, CommandResult, QuickCommand value types.
@@ -298,7 +298,7 @@ Clean separation between domain and infrastructure."
 ### Task 3: Terminal Adapter Protocol
 
 **Files:**
-- Create: `claude-island/Sources/ClaudeIslandCore/Adapters/TerminalAdapter.swift`
+- Create: `stream-vibe/Sources/StreamVibeCore/Adapters/TerminalAdapter.swift`
 
 Define the protocol that all terminal implementations must conform to. This is the extensibility boundary.
 
@@ -369,8 +369,8 @@ enum AdapterError: LocalizedError {
 - [ ] **Step 2: Commit**
 
 ```bash
-cd /Users/yangxinmeng/AIprojects/claude-island
-git add Sources/ClaudeIslandCore/Adapters/TerminalAdapter.swift
+cd /Users/yangxinmeng/AIprojects/stream-vibe
+git add Sources/StreamVibeCore/Adapters/TerminalAdapter.swift
 git commit -m "feat: define TerminalAdapter protocol
 
 Clean extensibility boundary for adding new terminal backends.
@@ -382,7 +382,7 @@ BaseAdapter provides shared shell execution utility."
 ### Task 4: WezTerm Adapter Implementation
 
 **Files:**
-- Create: `claude-island/Sources/ClaudeIslandCore/Adapters/WezTermAdapter.swift`
+- Create: `stream-vibe/Sources/StreamVibeCore/Adapters/WezTermAdapter.swift`
 
 This is the first concrete adapter — our primary terminal. Uses `wezterm cli` for discovery and Lua hooks for command injection.
 
@@ -489,8 +489,8 @@ final class WezTermAdapter: TerminalAdapter {
 - [ ] **Step 2: Commit**
 
 ```bash
-cd /Users/yangxinmeng/AIprojects/claude-island
-git add Sources/ClaudeIslandCore/Adapters/WezTermAdapter.swift
+cd /Users/yangxinmeng/AIprojects/stream-vibe
+git add Sources/StreamVibeCore/Adapters/WezTermAdapter.swift
 git commit -m "feat: implement WezTerm adapter
 
 Session discovery via 'wezterm cli list', command injection via send-text,
@@ -502,7 +502,7 @@ change monitoring via periodic polling."
 ### Task 5: tmux Adapter Implementation
 
 **Files:**
-- Create: `claude-island/Sources/ClaudeIslandCore/Adapters/TmuxAdapter.swift`
+- Create: `stream-vibe/Sources/StreamVibeCore/Adapters/TmuxAdapter.swift`
 
 Uses `tmux list-sessions`, `tmux send-keys`, etc.
 
@@ -598,8 +598,8 @@ final class TmuxAdapter: BaseAdapter, TerminalAdapter {
 - [ ] **Step 2: Commit**
 
 ```bash
-cd /Users/yangxinmeng/AIprojects/claude-island
-git add Sources/ClaudeIslandCore/Adapters/TmuxAdapter.swift
+cd /Users/yangxinmeng/AIprojects/stream-vibe
+git add Sources/StreamVibeCore/Adapters/TmuxAdapter.swift
 git commit -m "feat: implement tmux adapter
 
 Session discovery via 'tmux list-sessions', command injection via send-keys.
@@ -611,8 +611,8 @@ Works independently of any GUI terminal."
 ### Task 6: Composite Adapter + SessionManager Service
 
 **Files:**
-- Create: `claude-island/Sources/ClaudeIslandCore/Adapters/CompositeAdapter.swift`
-- Create: `claude-island/Sources/ClaudeIslandCore/Services/SessionManager.swift`
+- Create: `stream-vibe/Sources/StreamVibeCore/Adapters/CompositeAdapter.swift`
+- Create: `stream-vibe/Sources/StreamVibeCore/Services/SessionManager.swift`
 
 The composite adapter aggregates multiple terminal backends. SessionManager owns the master session registry.
 
@@ -746,9 +746,9 @@ final class SessionManager: ObservableObject {
 - [ ] **Step 3: Commit**
 
 ```bash
-cd /Users/yangxinmeng/AIprojects/claude-island
-git add Sources/ClaudeIslandCore/Adapters/CompositeAdapter.swift \
-        Sources/ClaudeIslandCore/Services/SessionManager.swift
+cd /Users/yangxinmeng/AIprojects/stream-vibe
+git add Sources/StreamVibeCore/Adapters/CompositeAdapter.swift \
+        Sources/StreamVibeCore/Services/SessionManager.swift
 git commit -m "feat: add CompositeAdapter and SessionManager
 
 Composite aggregates multiple terminal backends with auto-detection.
@@ -760,8 +760,8 @@ SessionManager provides reactive session state via Combine @Published."
 ### Task 7: Non-Focus-Stealing Overlay Window
 
 **Files:**
-- Create: `claude-island/Sources/ClaudeIslandApp/ClaudeIslandApp.swift`
-- Create: `claude-island/Sources/ClaudeIslandApp/AppDelegate.swift`
+- Create: `stream-vibe/Sources/StreamVibeApp/StreamVibeApp.swift`
+- Create: `stream-vibe/Sources/StreamVibeApp/AppDelegate.swift`
 
 The critical UX piece — a window that sits in the notch area without stealing focus from the editor.
 
@@ -828,17 +828,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 }
 ```
 
-- [ ] **Step 2: Write ClaudeIslandApp.swift**
+- [ ] **Step 2: Write StreamVibeApp.swift**
 
 ```swift
 import SwiftUI
 
 @main
-struct ClaudeIslandApp: App {
+struct StreamVibeApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
     var body: some Scene {
-        MenuBarExtra("Claude Island", systemImage: "pill.fill") {
+        MenuBarExtra("Stream Vibe", systemImage: "pill.fill") {
             Text("Dynamic Island for Terminal Sessions")
             Divider()
             Button("Quit") { NSApplication.shared.terminate(nil) }
@@ -859,8 +859,8 @@ Add to the Xcode project target settings (not a file we write directly):
 - [ ] **Step 4: Commit**
 
 ```bash
-cd /Users/yangxinmeng/AIprojects/claude-island
-git add Sources/ClaudeIslandApp/*.swift
+cd /Users/yangxinmeng/AIprojects/stream-vibe
+git add Sources/StreamVibeApp/*.swift
 git commit -m "feat: add overlay window with non-focus-stealing behavior
 
 Borderless NSWindow positioned in notch area, falls back to floating
@@ -872,10 +872,10 @@ pill on non-notch displays. LSUIElement mode for background-only app."
 ### Task 8: Session Card UI Component
 
 **Files:**
-- Create: `claude-island/Sources/ClaudeIslandUI/NotchOverlayView.swift`
-- Create: `claude-island/Sources/ClaudeIslandUI/SessionCard.swift`
-- Create: `claude-island/Sources/ClaudeIslandUI/ExpandedPanel.swift`
-- Create: `claude-island/Sources/ClaudeIslandUI/Theme.swift`
+- Create: `stream-vibe/Sources/StreamVibeUI/NotchOverlayView.swift`
+- Create: `stream-vibe/Sources/StreamVibeUI/SessionCard.swift`
+- Create: `stream-vibe/Sources/StreamVibeUI/ExpandedPanel.swift`
+- Create: `stream-vibe/Sources/StreamVibeUI/Theme.swift`
 
 SwiftUI views for the collapsed pill, expanded panel, and individual session cards.
 
@@ -1115,8 +1115,8 @@ struct NotchOverlayView: View {
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /Users/yangxinmeng/AIprojects/claude-island
-git add Sources/ClaudeIslandUI/*.swift
+cd /Users/yangxinmeng/AIprojects/stream-vibe
+git add Sources/StreamVibeUI/*.swift
 git commit -m "feat: add SwiftUI overlay views
 
 Compact pill with session dots, expanded panel with session cards,
@@ -1129,15 +1129,15 @@ non-focus-stealing theme. Clean Theme constants module."
 
 **Files:**
 - Modify: Xcode project settings (manual steps)
-- Create: `claude-island/README.md`
-- Create: `claude-island/scripts/setup-xcode.sh`
+- Create: `stream-vibe/README.md`
+- Create: `stream-vibe/scripts/setup-xcode.sh`
 
 Document the Xcode setup since some things (entitlements, LSUIElement, signing) can't be fully automated via SPM.
 
 - [ ] **Step 1: Write README.md**
 
 ```markdown
-# Claude Island
+# Stream Vibe
 
 A macOS Dynamic Island-style overlay for managing multiple terminal sessions.
 
@@ -1169,7 +1169,7 @@ A macOS Dynamic Island-style overlay for managing multiple terminal sessions.
 
 ```bash
 swift build
-swift run ClaudeIslandApp
+swift run StreamVibeApp
 ```
 
 ## Architecture
@@ -1218,13 +1218,13 @@ echo "Setup complete. Open Xcode and build!"
 ```
 
 ```bash
-chmod +x claude-island/scripts/setup-xcode.sh
+chmod +x stream-vibe/scripts/setup-xcode.sh
 ```
 
 - [ ] **Step 3: Final commit**
 
 ```bash
-cd /Users/yangxinmeng/AIprojects/claude-island
+cd /Users/yangxinmeng/AIprojects/stream-vibe
 git add README.md scripts/setup-xcode.sh
 git commit -m "docs: add README and setup scripts
 

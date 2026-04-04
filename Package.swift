@@ -2,14 +2,14 @@
 import PackageDescription
 
 let package = Package(
-    name: "ClaudeIsland",
+    name: "StreamVibe",
     platforms: [.macOS(.v13)],
     products: [
-        .executable(name: "ClaudeIslandApp", targets: ["ClaudeIslandApp"]),
+        .executable(name: "StreamVibeApp", targets: ["StreamVibeApp"]),
     ],
     targets: [
         .executableTarget(
-            name: "ClaudeIslandApp",
+            name: "StreamVibeApp",
             dependencies: [],
             path: "Sources"
         ),

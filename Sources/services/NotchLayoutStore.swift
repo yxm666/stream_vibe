@@ -2,11 +2,13 @@ import AppKit
 import Foundation
 
 extension Notification.Name {
-    static let overlayLayoutMetricsDidChange = Notification.Name("ClaudeIsland.overlayLayoutMetricsDidChange")
+    static let overlayLayoutMetricsDidChange = Notification.Name("StreamVibe.overlayLayoutMetricsDidChange")
 }
 
 struct NotchLayoutMetrics: Equatable {
     let hasNotch: Bool
+    let screenFrame: NSRect
+    let visibleFrame: NSRect
     let safeAreaInsets: NSEdgeInsets
     let leftAuxiliaryArea: NSRect?
     let rightAuxiliaryArea: NSRect?
@@ -33,6 +35,8 @@ struct NotchLayoutMetrics: Equatable {
 
     static let fallback = NotchLayoutMetrics(
         hasNotch: false,
+        screenFrame: .zero,
+        visibleFrame: .zero,
         safeAreaInsets: NSEdgeInsets(top: 0, left: 0, bottom: 0, right: 0),
         leftAuxiliaryArea: nil,
         rightAuxiliaryArea: nil,
@@ -48,6 +52,8 @@ struct NotchLayoutMetrics: Equatable {
 
     static func == (lhs: NotchLayoutMetrics, rhs: NotchLayoutMetrics) -> Bool {
         lhs.hasNotch == rhs.hasNotch &&
+        lhs.screenFrame == rhs.screenFrame &&
+        lhs.visibleFrame == rhs.visibleFrame &&
         lhs.safeAreaInsets.top == rhs.safeAreaInsets.top &&
         lhs.safeAreaInsets.left == rhs.safeAreaInsets.left &&
         lhs.safeAreaInsets.bottom == rhs.safeAreaInsets.bottom &&
@@ -79,6 +85,14 @@ final class NotchLayoutStore: ObservableObject {
     private var currentScreen: NSScreen?
 
     private init() {}
+
+    static func screenContainingMouse() -> NSScreen? {
+        screen(containing: NSEvent.mouseLocation)
+    }
+
+    static func screen(containing point: NSPoint) -> NSScreen? {
+        NSScreen.screens.first { $0.frame.contains(point) }
+    }
 
     @discardableResult
     func update(for screen: NSScreen?) -> NotchLayoutMetrics {
@@ -135,6 +149,8 @@ final class NotchLayoutStore: ObservableObject {
         guard let screen else {
             return NotchLayoutMetrics(
                 hasNotch: false,
+                screenFrame: .zero,
+                visibleFrame: .zero,
                 safeAreaInsets: NSEdgeInsets(top: 0, left: 0, bottom: 0, right: 0),
                 leftAuxiliaryArea: nil,
                 rightAuxiliaryArea: nil,
@@ -149,6 +165,8 @@ final class NotchLayoutStore: ObservableObject {
             )
         }
 
+        let screenFrame = screen.frame
+        let visibleFrame = screen.visibleFrame
         let safeInsets = screen.safeAreaInsets
         let leftAuxiliaryArea = screen.auxiliaryTopLeftArea
         let rightAuxiliaryArea = screen.auxiliaryTopRightArea
@@ -166,6 +184,8 @@ final class NotchLayoutStore: ObservableObject {
 
             return NotchLayoutMetrics(
                 hasNotch: true,
+                screenFrame: screenFrame,
+                visibleFrame: visibleFrame,
                 safeAreaInsets: safeInsets,
                 leftAuxiliaryArea: leftAuxiliaryArea,
                 rightAuxiliaryArea: rightAuxiliaryArea,
@@ -181,7 +201,9 @@ final class NotchLayoutStore: ObservableObject {
         }
 
         return NotchLayoutMetrics(
-            hasNotch: safeInsets.top > 0,
+            hasNotch: false,
+            screenFrame: screenFrame,
+            visibleFrame: visibleFrame,
             safeAreaInsets: safeInsets,
             leftAuxiliaryArea: nil,
             rightAuxiliaryArea: nil,

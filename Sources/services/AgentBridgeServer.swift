@@ -5,7 +5,7 @@ enum AppSupportPaths {
     static let baseDirectory: URL = {
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support", isDirectory: true)
-        return appSupport.appendingPathComponent("ClaudeIsland", isDirectory: true)
+        return appSupport.appendingPathComponent("StreamVibe", isDirectory: true)
     }()
 }
 
@@ -82,7 +82,7 @@ final class AgentBridgeServer {
             }
         } catch {
             AgentDebugLogger.log("bridge.start.error \(error.localizedDescription)")
-            NSLog("ClaudeIsland: failed to start bridge server: \(error.localizedDescription)")
+            NSLog("StreamVibe: failed to start bridge server: \(error.localizedDescription)")
         }
     }
 
@@ -159,7 +159,7 @@ final class AgentBridgeServer {
                 AgentDebugLogger.log("bridge.dispatched run=\(message.runID)")
             } catch {
                 AgentDebugLogger.log("bridge.decode.error \(error.localizedDescription)")
-                NSLog("ClaudeIsland: failed to decode bridge message: \(error.localizedDescription)")
+                NSLog("StreamVibe: failed to decode bridge message: \(error.localizedDescription)")
             }
         }
     }

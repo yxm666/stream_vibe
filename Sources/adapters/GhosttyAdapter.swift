@@ -5,6 +5,10 @@ import Foundation
 final class GhosttyAdapter: TerminalAdapter {
     let terminalType: TerminalType = .ghostty
 
+    static let capabilities: TerminalCapability = [
+        .discoverSessions, .sendKeys, .focusToWindow
+    ]
+
     // MARK: - Session Discovery
 
     func discoverSessions() async -> [Session] {

@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/claude-island-hook.py"
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stream-vibe-hook.py"
           }
         ]
       }
@@ -15,7 +15,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/claude-island-hook.py"
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stream-vibe-hook.py"
           }
         ]
       }
@@ -25,7 +25,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/claude-island-hook.py"
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stream-vibe-hook.py"
           }
         ]
       }
@@ -36,7 +36,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/claude-island-hook.py"
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stream-vibe-hook.py"
           }
         ]
       }
@@ -46,7 +46,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/claude-island-hook.py"
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stream-vibe-hook.py"
           }
         ]
       }
@@ -56,7 +56,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/claude-island-hook.py"
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stream-vibe-hook.py"
           }
         ]
       }
@@ -66,7 +66,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/claude-island-hook.py"
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stream-vibe-hook.py"
           }
         ]
       }
@@ -76,7 +76,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/claude-island-hook.py"
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stream-vibe-hook.py"
           }
         ]
       }
@@ -86,7 +86,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/claude-island-hook.py"
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stream-vibe-hook.py"
           }
         ]
       }
@@ -96,7 +96,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/claude-island-hook.py"
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stream-vibe-hook.py"
           }
         ]
       }
@@ -106,7 +106,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/claude-island-hook.py"
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stream-vibe-hook.py"
           }
         ]
       }
@@ -116,7 +116,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/claude-island-hook.py"
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stream-vibe-hook.py"
           }
         ]
       }
@@ -126,7 +126,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/claude-island-hook.py"
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stream-vibe-hook.py"
           }
         ]
       }
@@ -136,7 +136,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/claude-island-hook.py"
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stream-vibe-hook.py"
           }
         ]
       }
@@ -146,7 +146,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/claude-island-hook.py"
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stream-vibe-hook.py"
           }
         ]
       }
@@ -156,7 +156,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/claude-island-hook.py"
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stream-vibe-hook.py"
           }
         ]
       }

@@ -5,6 +5,9 @@ protocol TerminalAdapter: AnyObject {
     /// Identifier for this adapter type
     var terminalType: TerminalType { get }
 
+    /// What this adapter is capable of.
+    static var capabilities: TerminalCapability { get }
+
     /// Discover active sessions managed by this terminal.
     /// Returns an array of Session objects with their current state.
     func discoverSessions() async -> [Session]

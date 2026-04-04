@@ -8,10 +8,10 @@ from pathlib import Path
 
 
 SOCKET_PATH = Path(os.environ.get(
-    "CLAUDE_ISLAND_SOCKET",
-    str(Path.home() / "Library" / "Application Support" / "ClaudeIsland" / "agent-bridge.sock"),
+    "STREAM_VIBE_SOCKET",
+    str(Path.home() / "Library" / "Application Support" / "StreamVibe" / "agent-bridge.sock"),
 ))
-LOG_PATH = Path.home() / "Library" / "Application Support" / "ClaudeIsland" / "hook-debug.log"
+LOG_PATH = Path.home() / "Library" / "Application Support" / "StreamVibe" / "hook-debug.log"
 
 
 def log(message: str) -> None:
@@ -45,8 +45,8 @@ def send_message(payload: dict) -> None:
 
 
 def terminal_link() -> dict | None:
-    terminal_type = os.environ.get("CLAUDE_ISLAND_TERMINAL_TYPE")
-    session_id = os.environ.get("CLAUDE_ISLAND_SESSION_ID")
+    terminal_type = os.environ.get("STREAM_VIBE_TERMINAL_TYPE")
+    session_id = os.environ.get("STREAM_VIBE_SESSION_ID")
     if terminal_type and session_id:
         return {"terminal_type": terminal_type, "session_id": session_id}
     return None
@@ -121,7 +121,7 @@ def map_event(payload: dict) -> dict:
             message["question"] = {
                 "id": f"{message['run_id']}:notification",
                 "prompt": note,
-                "placeholder": "Reply in Claude Island",
+                "placeholder": "Reply in Stream Vibe",
             }
         else:
             message["type"] = "status"

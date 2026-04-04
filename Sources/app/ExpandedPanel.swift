@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Expanded task panel that unfolds under the notch pill.
 struct ExpandedPanel: View {
+    @Environment(\.openWindow) private var openWindow
     @ObservedObject var agentManager: AgentManager
     let onCollapse: () -> Void
 
@@ -16,14 +17,20 @@ struct ExpandedPanel: View {
                     }
 
                     ForEach(agentManager.runs) { run in
+                        let canFocus = run.terminalLink != nil
+                        let caps = jumpCapabilities(for: run)
+                        let canInterrupt = caps.contains(.sendKeys)
+
                         AgentCard(
                             run: run,
-                            canFocus: run.terminalLink != nil,
+                            canFocus: canFocus,
+                            canInterrupt: canInterrupt,
                             onFocus: { Task { await agentManager.focus(run) } },
                             onInterrupt: { Task { await agentManager.interrupt(run) } },
                             onApprove: { approved in agentManager.approve(run, approved: approved) },
                             onAnswer: { answer in agentManager.submitAnswer(answer, for: run) }
                         )
+                        .overlay(jumpHintOverlay(for: run, canFocus: canFocus, caps: caps), alignment: .topTrailing)
                     }
                 }
                 .padding(.horizontal, Theme.padding)
@@ -42,18 +49,40 @@ struct ExpandedPanel: View {
         .shadow(color: Theme.accentGlow.opacity(0.10), radius: 24, y: 10)
     }
 
+    // MARK: - Jump Hint
+
+    private func jumpCapabilities(for run: AgentRun) -> TerminalCapability {
+        guard let link = run.terminalLink else { return [] }
+        return AdapterRegistry.shared.capabilities(for: link.terminalType)
+    }
+
+    private func jumpHintOverlay(for run: AgentRun, canFocus: Bool, caps: TerminalCapability) -> some View {
+        Group {
+            if canFocus {
+                VStack(spacing: 2) {
+                    if caps.contains(.focusToPane) {
+                        Image(systemName: "arrow.up.right.square.fill")
+                            .font(.system(size: 10))
+                            .foregroundStyle(Theme.statusBlue.opacity(0.7))
+                    } else if caps.contains(.focusToWindow) {
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 10))
+                            .foregroundStyle(Theme.textMuted)
+                    }
+                }
+                .padding(8)
+                .transition(.opacity)
+            }
+        }
+    }
+
+    // MARK: - Header
+
     private var header: some View {
         HStack(alignment: .center, spacing: 14) {
-            HStack(spacing: 12) {
-                Circle()
-                    .fill(Theme.accentGlow.opacity(0.16))
-                    .frame(width: 28, height: 28)
-                    .overlay(AgentGlyph().scaleEffect(0.7))
-
-                Text(summaryLine)
-                    .font(Theme.subtitleFont)
-                    .foregroundColor(Theme.textSecondary)
-            }
+            Text(summaryLine)
+                .font(Theme.subtitleFont)
+                .foregroundColor(Theme.textSecondary)
 
             Spacer()
 
@@ -67,7 +96,10 @@ struct ExpandedPanel: View {
 
             HStack(spacing: 10) {
                 iconButton("speaker.wave.2.fill") {}
-                iconButton("gearshape.fill") {}
+                iconButton("gearshape.fill") {
+                    NSApp.activate(ignoringOtherApps: true)
+                    openWindow(id: "settings")
+                }
                 iconButton("xmark") {
                     onCollapse()
                 }
@@ -75,6 +107,8 @@ struct ExpandedPanel: View {
         }
         .padding(.horizontal, Theme.padding)
     }
+
+    // MARK: - Shell Background
 
     private var panelShell: some View {
         ZStack {
@@ -93,6 +127,8 @@ struct ExpandedPanel: View {
             .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
         }
     }
+
+    // MARK: - Summary
 
     private var summaryLine: String {
         if let first = agentManager.runs.first {
@@ -134,6 +170,8 @@ struct ExpandedPanel: View {
         }
         .buttonStyle(.plain)
     }
+
+    // MARK: - Empty State
 
     private var emptyState: some View {
         VStack(alignment: .leading, spacing: 10) {

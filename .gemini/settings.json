@@ -5,7 +5,7 @@
         "matcher": "*",
         "hooks": [
           {
-            "name": "claude-island-session-start",
+            "name": "stream-vibe-session-start",
             "type": "command",
             "command": "python3 \"$GEMINI_PROJECT_DIR\"/.gemini/hooks/gemini-island-hook.py",
             "timeout": 5000
@@ -18,7 +18,7 @@
         "matcher": "*",
         "hooks": [
           {
-            "name": "claude-island-before-agent",
+            "name": "stream-vibe-before-agent",
             "type": "command",
             "command": "python3 \"$GEMINI_PROJECT_DIR\"/.gemini/hooks/gemini-island-hook.py",
             "timeout": 5000
@@ -31,7 +31,7 @@
         "matcher": ".*",
         "hooks": [
           {
-            "name": "claude-island-before-tool",
+            "name": "stream-vibe-before-tool",
             "type": "command",
             "command": "python3 \"$GEMINI_PROJECT_DIR\"/.gemini/hooks/gemini-island-hook.py",
             "timeout": 5000
@@ -44,7 +44,7 @@
         "matcher": ".*",
         "hooks": [
           {
-            "name": "claude-island-after-tool",
+            "name": "stream-vibe-after-tool",
             "type": "command",
             "command": "python3 \"$GEMINI_PROJECT_DIR\"/.gemini/hooks/gemini-island-hook.py",
             "timeout": 5000
@@ -57,7 +57,7 @@
         "matcher": "*",
         "hooks": [
           {
-            "name": "claude-island-after-agent",
+            "name": "stream-vibe-after-agent",
             "type": "command",
             "command": "python3 \"$GEMINI_PROJECT_DIR\"/.gemini/hooks/gemini-island-hook.py",
             "timeout": 5000
@@ -70,7 +70,7 @@
         "matcher": "*",
         "hooks": [
           {
-            "name": "claude-island-notification",
+            "name": "stream-vibe-notification",
             "type": "command",
             "command": "python3 \"$GEMINI_PROJECT_DIR\"/.gemini/hooks/gemini-island-hook.py",
             "timeout": 5000
@@ -83,7 +83,7 @@
         "matcher": "*",
         "hooks": [
           {
-            "name": "claude-island-session-end",
+            "name": "stream-vibe-session-end",
             "type": "command",
             "command": "python3 \"$GEMINI_PROJECT_DIR\"/.gemini/hooks/gemini-island-hook.py",
             "timeout": 5000

@@ -6,21 +6,17 @@ final class SessionManager: ObservableObject {
     @Published var sessions: [Session] = []
     @Published var selectedSession: Session?
 
-    private let composite: CompositeAdapter
     private var monitorTask: Task<Void, Never>?
 
-    init(composite: CompositeAdapter) {
-        self.composite = composite
-    }
+    init() {}
 
     /// Start continuous monitoring. Call once at app launch.
     func startMonitoring() {
         Task { [weak self] in
             guard let self else { return }
             while true {
-                await composite.refreshAll()
-                sessions = composite.allSessions.sorted { a, b in
-                    // Idle sessions first, then running, then error
+                sessions = await AdapterRegistry.shared.discoverAllSessions()
+                sessions.sort { a, b in
                     a.state.hashValue < b.state.hashValue
                 }
                 try? await Task.sleep(for: .seconds(2))
@@ -36,18 +32,16 @@ final class SessionManager: ObservableObject {
 
     /// Execute a quick command in a session.
     func execute(_ command: QuickCommand, in session: Session) async {
-        guard let adapter = composite.adapter(for: session) else { return }
+        guard let adapter = AdapterRegistry.shared.adapter(for: session) else { return }
         let result = await adapter.execute(command, in: session)
         if result.success {
-            // Re-discover to pick up state change
-            await composite.refreshAll()
-            sessions = composite.allSessions
+            sessions = await AdapterRegistry.shared.discoverAllSessions()
         }
     }
 
     /// Jump to a session in the actual terminal.
     func focus(_ session: Session) async {
-        guard let adapter = composite.adapter(for: session) else { return }
+        guard let adapter = AdapterRegistry.shared.adapter(for: session) else { return }
         await adapter.focusSession(session)
     }
 }

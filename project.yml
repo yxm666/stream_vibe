@@ -1,6 +1,6 @@
-name: ClaudeIsland
+name: StreamVibe
 options:
-  bundleIdPrefix: com.claudeisland.app
+  bundleIdPrefix: com.streamvibe.app
   deploymentTarget:
     macOS: "13.0"
   createIntermediateGroups: true
@@ -11,7 +11,7 @@ settings:
     SWIFT_VERSION: "5.9"
 
 targets:
-  ClaudeIslandApp:
+  StreamVibeApp:
     type: application
     platform: macOS
     sources: [Sources]
@@ -23,12 +23,12 @@ targets:
         NSMainStoryboardFile: ""
     settings:
       base:
-        INFOPLIST_KEY_NSHumanReadableCopyright: "Claude Island"
-        CODE_SIGN_ENTITLEMENTS: ClaudeIsland.entitlements
+        INFOPLIST_KEY_NSHumanReadableCopyright: "Stream Vibe"
+        CODE_SIGN_ENTITLEMENTS: StreamVibe.entitlements
         HARDENED_RUNTIME: false
         SWIFT_FORCE_STATIC_LINK_STDLIB: false
         ENABLE_HARDENED_RUNTIME: false
     entitlements:
-      path: ClaudeIsland.entitlements
+      path: StreamVibe.entitlements
     dependencies: []
     preBuildScripts: []

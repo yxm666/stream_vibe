@@ -25,7 +25,7 @@ enum AgentDebugLogger {
             try handle.seekToEnd()
             try handle.write(contentsOf: data)
         } catch {
-            NSLog("ClaudeIsland: failed to write debug log: \(error.localizedDescription)")
+            NSLog("StreamVibe: failed to write debug log: \(error.localizedDescription)")
         }
     }
 }
