@@ -14,9 +14,10 @@ final class AgentManager: ObservableObject {
     private var refreshTask: Task<Void, Never>?
     private var runsByID: [String: AgentRun] = [:]
 
-    init() {
-        self.bridgeServer = AgentBridgeServer()
-        self.responseWriter = AgentResponseWriter()
+    init(baseDirectory: URL = AppSupportPaths.baseDirectory) {
+        AgentDebugLogger.baseDirectory = baseDirectory
+        self.bridgeServer = AgentBridgeServer(baseDirectory: baseDirectory)
+        self.responseWriter = AgentResponseWriter(baseDirectory: baseDirectory)
         self.socketPath = bridgeServer.socketURL.path
         self.outboxPath = responseWriter.outboxURL.path
 
@@ -55,9 +56,12 @@ final class AgentManager: ObservableObject {
             return
         }
 
+        await focus(session)
+    }
+
+    func focus(_ session: Session) async {
         let caps = AdapterRegistry.shared.capabilities(for: session.terminalType)
 
-        // Try pane-level focus first
         if caps.contains(.focusToPane),
            let adapter = AdapterRegistry.shared.adapter(for: session) {
             AgentDebugLogger.log("jump.paneFocus session=\(session.id) type=\(session.terminalType.rawValue)")
@@ -65,7 +69,6 @@ final class AgentManager: ObservableObject {
             return
         }
 
-        // Fallback to window-level focus
         if caps.contains(.focusToWindow),
            let adapter = AdapterRegistry.shared.adapter(for: session) {
             AgentDebugLogger.log("jump.windowFocus session=\(session.id) type=\(session.terminalType.rawValue)")
@@ -73,7 +76,6 @@ final class AgentManager: ObservableObject {
             return
         }
 
-        // Last resort: just activate the terminal app
         AgentDebugLogger.log("jump.fallback session=\(session.id)")
         activateTerminalApp(session.terminalType)
     }
@@ -81,10 +83,36 @@ final class AgentManager: ObservableObject {
     func interrupt(_ run: AgentRun) async {
         guard let session = linkedSession(for: run),
               let adapter = AdapterRegistry.shared.adapter(for: session) else { return }
+        await interrupt(session, adapter: adapter)
+    }
+
+    func interrupt(_ session: Session) async {
+        guard let adapter = AdapterRegistry.shared.adapter(for: session) else { return }
+        await interrupt(session, adapter: adapter)
+    }
+
+    func session(for run: AgentRun) -> Session? {
+        linkedSession(for: run)
+    }
+
+    func canFocus(_ run: AgentRun) -> Bool {
+        guard let session = linkedSession(for: run) else { return false }
+        return canFocus(session)
+    }
+
+    func canFocus(_ session: Session) -> Bool {
         let caps = AdapterRegistry.shared.capabilities(for: session.terminalType)
-        guard caps.contains(.sendKeys) else { return }
-        _ = await adapter.execute(QuickCommand(label: "Ctrl+C", template: .interrupt), in: session)
-        await refreshSessions()
+        return caps.contains(.focusToPane) || caps.contains(.focusToWindow) || session.terminalType != .tmux
+    }
+
+    func canInterrupt(_ run: AgentRun) -> Bool {
+        guard let session = linkedSession(for: run) else { return false }
+        return canInterrupt(session)
+    }
+
+    func canInterrupt(_ session: Session) -> Bool {
+        let caps = AdapterRegistry.shared.capabilities(for: session.terminalType)
+        return caps.contains(.sendKeys)
     }
 
     func approve(_ run: AgentRun, approved: Bool) {
@@ -399,6 +427,13 @@ final class AgentManager: ObservableObject {
     private func normalizedPath(_ path: String?) -> String? {
         guard let path, !path.isEmpty else { return nil }
         return URL(fileURLWithPath: path).standardizedFileURL.path.lowercased()
+    }
+
+    private func interrupt(_ session: Session, adapter: any TerminalAdapter) async {
+        let caps = AdapterRegistry.shared.capabilities(for: session.terminalType)
+        guard caps.contains(.sendKeys) else { return }
+        _ = await adapter.execute(QuickCommand(label: "Ctrl+C", template: .interrupt), in: session)
+        await refreshSessions()
     }
 
     private func activateTerminalApp(_ type: TerminalType) {

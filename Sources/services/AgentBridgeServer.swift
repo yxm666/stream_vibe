@@ -2,11 +2,17 @@ import Darwin
 import Foundation
 
 enum AppSupportPaths {
-    static let baseDirectory: URL = {
+    private static let applicationSupportDirectory: URL = {
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support", isDirectory: true)
-        return appSupport.appendingPathComponent("StreamVibe", isDirectory: true)
+        return appSupport
     }()
+
+    static func baseDirectory(named appFolderName: String) -> URL {
+        applicationSupportDirectory.appendingPathComponent(appFolderName, isDirectory: true)
+    }
+
+    static let baseDirectory = baseDirectory(named: "StreamVibe")
 }
 
 /// Minimal Unix domain socket server for agent lifecycle events.

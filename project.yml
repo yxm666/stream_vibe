@@ -32,3 +32,28 @@ targets:
       path: StreamVibe.entitlements
     dependencies: []
     preBuildScripts: []
+
+  ClaudeIslandApp:
+    type: application
+    platform: macOS
+    sources:
+      - path: ClaudeIslandApp
+      - path: Sources/domain
+      - path: Sources/services
+      - path: Sources/adapters
+    info:
+      path: ClaudeIslandApp/Info.plist
+      properties:
+        LSMinimumSystemVersion: "13.0"
+        NSMainStoryboardFile: ""
+    settings:
+      base:
+        INFOPLIST_KEY_NSHumanReadableCopyright: "Claude Island"
+        CODE_SIGN_ENTITLEMENTS: ClaudeIsland.entitlements
+        HARDENED_RUNTIME: false
+        SWIFT_FORCE_STATIC_LINK_STDLIB: false
+        ENABLE_HARDENED_RUNTIME: false
+    entitlements:
+      path: ClaudeIsland.entitlements
+    dependencies: []
+    preBuildScripts: []

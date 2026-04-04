@@ -1,7 +1,11 @@
 import Foundation
 
 enum AgentDebugLogger {
-    private static let logURL = AppSupportPaths.baseDirectory.appendingPathComponent("debug.log", isDirectory: false)
+    static var baseDirectory: URL = AppSupportPaths.baseDirectory
+
+    private static var logURL: URL {
+        baseDirectory.appendingPathComponent("debug.log", isDirectory: false)
+    }
 
     static func log(_ message: String) {
         let timestamp = ISO8601DateFormatter().string(from: .now)
