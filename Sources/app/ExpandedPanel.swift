@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// Expanded task panel that unfolds under the notch pill.
+/// Expanded task panel that unfolds under the notch dock.
 struct ExpandedPanel: View {
     @Environment(\.openWindow) private var openWindow
     @ObservedObject var agentManager: AgentManager
     let onCollapse: () -> Void
 
     var body: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 14) {
             header
 
             ScrollView(showsIndicators: false) {
@@ -36,20 +36,18 @@ struct ExpandedPanel: View {
                 .padding(.horizontal, Theme.padding)
                 .padding(.bottom, Theme.padding)
             }
-            .frame(maxHeight: Theme.expandedPanelHeight - 112)
+            .frame(maxHeight: Theme.expandedPanelHeight - 88)
         }
-        .padding(.top, 14)
+        .padding(.top, 16)
         .frame(width: Theme.expandedWidth, height: Theme.expandedPanelHeight, alignment: .top)
         .background(panelShell)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
+        .clipShape(TopAttachedShellShape(bottomLeftRadius: Theme.cornerRadius, bottomRightRadius: Theme.cornerRadius))
         .overlay(
-            RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous)
+            TopAttachedShellShape(bottomLeftRadius: Theme.cornerRadius, bottomRightRadius: Theme.cornerRadius)
                 .stroke(Theme.borderColor, lineWidth: 1)
         )
-        .shadow(color: Theme.accentGlow.opacity(0.10), radius: 24, y: 10)
+        .shadow(color: Color.black.opacity(0.24), radius: 28, y: 12)
     }
-
-    // MARK: - Jump Hint
 
     private func jumpCapabilities(for run: AgentRun) -> TerminalCapability {
         guard let link = run.terminalLink else { return [] }
@@ -63,7 +61,7 @@ struct ExpandedPanel: View {
                     if caps.contains(.focusToPane) {
                         Image(systemName: "arrow.up.right.square.fill")
                             .font(.system(size: 10))
-                            .foregroundStyle(Theme.statusBlue.opacity(0.7))
+                            .foregroundStyle(Theme.statusBlue.opacity(0.65))
                     } else if caps.contains(.focusToWindow) {
                         Image(systemName: "arrow.up.right")
                             .font(.system(size: 10))
@@ -76,30 +74,32 @@ struct ExpandedPanel: View {
         }
     }
 
-    // MARK: - Header
-
     private var header: some View {
-        HStack(alignment: .center, spacing: 14) {
-            Text(summaryLine)
-                .font(Theme.subtitleFont)
-                .foregroundColor(Theme.textSecondary)
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(summaryLine)
+                    .font(Theme.subtitleFont)
+                    .foregroundColor(Theme.textPrimary)
 
-            Spacer()
-
-            HStack(spacing: 8) {
-                summaryChip("\(runningCount) Running")
-                summaryChip("\(waitingCount) Blocked")
-                summaryChip("\(completedCount) Done")
+                Text(statusLine)
+                    .font(.system(size: 11, weight: .medium, design: .rounded))
+                    .foregroundColor(Theme.textMuted)
             }
 
             Spacer()
 
-            HStack(spacing: 10) {
-                iconButton("speaker.wave.2.fill") {}
+            HStack(spacing: 6) {
+                summaryChip("\(runningCount) running")
+                summaryChip("\(waitingCount) blocked")
+                summaryChip("\(completedCount) done")
+            }
+
+            HStack(spacing: 8) {
                 iconButton("gearshape.fill") {
                     NSApp.activate(ignoringOtherApps: true)
                     openWindow(id: "settings")
                 }
+
                 iconButton("xmark") {
                     onCollapse()
                 }
@@ -108,33 +108,36 @@ struct ExpandedPanel: View {
         .padding(.horizontal, Theme.padding)
     }
 
-    // MARK: - Shell Background
-
     private var panelShell: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous)
+            TopAttachedShellShape(bottomLeftRadius: Theme.cornerRadius, bottomRightRadius: Theme.cornerRadius)
                 .fill(Theme.panelBackground)
 
             LinearGradient(
                 colors: [
-                    Theme.accentGlow.opacity(0.14),
-                    Color.clear,
+                    Color.white.opacity(0.05),
                     Color.clear
                 ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
+                startPoint: .top,
+                endPoint: .bottom
             )
-            .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
+            .clipShape(TopAttachedShellShape(bottomLeftRadius: Theme.cornerRadius, bottomRightRadius: Theme.cornerRadius))
         }
     }
 
-    // MARK: - Summary
-
     private var summaryLine: String {
         if let first = agentManager.runs.first {
-            return "\(first.provider.displayName) workstream · \(agentManager.runs.count) live items"
+            return "\(first.provider.displayName) workstream"
         }
-        return "Agent workstream · waiting for the next run"
+        return "Agent workstream"
+    }
+
+    private var statusLine: String {
+        if agentManager.runs.isEmpty {
+            return "Waiting for the next run to arrive from the bridge"
+        }
+
+        return "\(agentManager.runs.count) live items across the island"
     }
 
     private var runningCount: Int {
@@ -153,8 +156,8 @@ struct ExpandedPanel: View {
         Text(label)
             .font(Theme.capsuleFont)
             .foregroundColor(Theme.textSecondary)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
             .background(Theme.chipBackground)
             .clipShape(Capsule())
     }
@@ -165,13 +168,11 @@ struct ExpandedPanel: View {
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundColor(Theme.textSecondary)
                 .frame(width: 28, height: 28)
-                .background(Theme.chipBackground)
+                .background(Theme.inlinePanel)
                 .clipShape(Circle())
         }
         .buttonStyle(.plain)
     }
-
-    // MARK: - Empty State
 
     private var emptyState: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -179,7 +180,7 @@ struct ExpandedPanel: View {
                 .font(Theme.labelFont)
                 .foregroundColor(Theme.textPrimary)
 
-            Text("Launch Claude Code, Codex, or Gemini CLI from this project and the notch will unfold live agent tasks here.")
+            Text("Launch Claude Code, Codex, or Gemini CLI from this project and the island will open live tasks here.")
                 .font(Theme.bodyFont)
                 .foregroundColor(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)

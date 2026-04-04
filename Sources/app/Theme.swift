@@ -1,19 +1,26 @@
 import SwiftUI
 
 enum Theme {
-    // Colors
-    static let background = Color(red: 0.02, green: 0.03, blue: 0.05).opacity(0.985)
-    static let pillBackground = Color.black.opacity(0.96)
-    static let panelBackground = Color(red: 0.03, green: 0.04, blue: 0.06).opacity(0.985)
-    static let cardBackground = Color.white.opacity(0.055)
-    static let inlinePanel = Color.white.opacity(0.07)
-    static let borderColor = Color(red: 0.34, green: 0.70, blue: 0.98).opacity(0.22)
+    // Colors — near-black, minimal accents
+    static let pillBackground = LinearGradient(
+        colors: [
+            Color.black.opacity(0.98),
+            Color(red: 0.06, green: 0.06, blue: 0.07).opacity(0.96)
+        ],
+        startPoint: .top,
+        endPoint: .bottom
+    )
+    static let panelBackground = Color(red: 0.04, green: 0.04, blue: 0.05).opacity(0.98)
+    static let cardBackground = Color.white.opacity(0.05)
+    static let inlinePanel = Color.white.opacity(0.06)
+    static let borderColor = Color.white.opacity(0.08)
+    static let compactBorder = Color.white.opacity(0.07)
     static let textPrimary = Color.white
-    static let textSecondary = Color.white.opacity(0.78)
-    static let textMuted = Color.white.opacity(0.54)
+    static let textSecondary = Color.white.opacity(0.74)
+    static let textMuted = Color.white.opacity(0.50)
     static let accentGlow = Color(red: 0.33, green: 0.76, blue: 1.0)
     static let accentSoft = Color(red: 0.59, green: 0.87, blue: 1.0)
-    static let chipBackground = Color.white.opacity(0.09)
+    static let chipBackground = Color.white.opacity(0.07)
 
     // Status colors
     static let statusGreen = Color(red: 0.24, green: 0.91, blue: 0.45)
@@ -34,13 +41,16 @@ enum Theme {
     static let codeFont = Font.system(size: 11, weight: .regular, design: .monospaced)
 
     // Dimensions
-    static let cornerRadius: CGFloat = 20
-    static let dockRadius: CGFloat = 14
+    static let notchWidth: CGFloat = 180
+    static let notchHeight: CGFloat = 24
+    static let notchRadius: CGFloat = 12
+    static let cornerRadius: CGFloat = 22
+    static let dockRadius: CGFloat = 13
     static let cardSpacing: CGFloat = 10
     static let padding: CGFloat = 14
-    static let panelGap: CGFloat = 10
-    static let expandedWidth: CGFloat = 760
-    static let expandedPanelHeight: CGFloat = 360
-    static func expandedHeight(topBarHeight: CGFloat) -> CGFloat { topBarHeight + panelGap + expandedPanelHeight }
+    static let panelGap: CGFloat = 0
+    static let expandedWidth: CGFloat = 560
+    static let expandedPanelHeight: CGFloat = 340
+    static func expandedHeight(topBarHeight: CGFloat) -> CGFloat { topBarHeight + expandedPanelHeight }
     static let cardHeight: CGFloat = 32
 }
