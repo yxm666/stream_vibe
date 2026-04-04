@@ -1,13 +1,14 @@
 # Claude Island
 
-A macOS Dynamic Island-style overlay for managing multiple terminal sessions.
+A macOS Dynamic Island-style overlay for managing AI coding agents and the terminal sessions behind them.
 
 ## Features
 
-- Real-time session status cards (idle/running/error) for WezTerm and tmux
-- One-click command injection (Ctrl+C, Enter, etc.) without switching windows
-- Pluggable adapter architecture for easy addition of iTerm2/Terminal.app/Ghostty support
-- Non-focus-stealing overlay that respects your editor keyboard focus
+- Real-time agent cards for running, blocked, failed and completed AI runs
+- Inline approval and question handling from the notch overlay
+- Local Unix socket bridge for hook-driven agent events
+- Terminal mapping for jump-to-terminal and interrupt actions
+- Pluggable terminal adapter architecture for WezTerm, tmux and Ghostty
 
 ## Requirements
 
@@ -36,10 +37,118 @@ swift run ClaudeIslandApp
 ## Architecture
 
 ```
-┌─────────────┐   ┌──────────────┐   ┌─────────────┐
-│  SwiftUI UI │ ← │ SessionMgr   │ → │ Adapters    │
-│  (overlay)  │   │ (@Published) │   │ Wez/tmux    │
-└─────────────┘   └──────────────┘   └─────────────┘
+┌──────────────┐   ┌──────────────┐   ┌─────────────┐
+│  SwiftUI UI  │ ← │ AgentManager │ → │ Adapters    │
+│  (overlay)   │   │ + bridge     │   │ Wez/tmux    │
+└──────────────┘   └──────────────┘   └─────────────┘
+         ↑
+         │
+   Unix domain socket
+         │
+   Claude/Codex hooks
 ```
 
-See `docs/` for detailed design documents.
+## Local Bridge Contract
+
+The app listens on:
+
+`~/Library/Application Support/ClaudeIsland/agent-bridge.sock`
+
+Send newline-delimited JSON messages, for example:
+
+```json
+{"type":"upsert_run","run_id":"run-123","provider":"claude_code","title":"Fix auth redirect","status":"running","project_path":"/path/to/repo","latest_message":"Planning changes"}
+{"type":"approval_requested","run_id":"run-123","approval":{"id":"approval-1","summary":"Allow package install","command":"npm install"}}
+```
+
+User actions in the overlay are appended to:
+
+`~/Library/Application Support/ClaudeIsland/bridge-outbox.jsonl`
+
+Use `scripts/demo-agent-flow.sh` to push a sample sequence into the socket once the app is running.
+
+## Claude Code Hook Integration
+
+This repo now includes project-level Claude Code hooks in:
+
+`./.claude/settings.json`
+
+The hook command is:
+
+`python3 .claude/hooks/claude-island-hook.py`
+
+It converts Claude Code hook payloads into Claude Island bridge events for:
+
+- `SessionStart`
+- `UserPromptSubmit`
+- `Notification`
+- `PreToolUse`
+- `Stop`
+- `SubagentStop`
+
+Run the helper once after checkout:
+
+```bash
+./scripts/install-claude-hooks.sh
+```
+
+If you want Claude Island to handle `Allow / Deny / Reply` by sending keys back into the live terminal, export these before launching Claude Code:
+
+```bash
+export CLAUDE_ISLAND_TERMINAL_TYPE=ghostty
+export CLAUDE_ISLAND_SESSION_ID=ghostty-<window-id>
+```
+
+When terminal mapping is unavailable, Claude Island still records the action in `bridge-outbox.jsonl` so another helper can consume it.
+
+Claude Island now also tries to infer terminal links automatically from pane cwd, terminal title, project name, and agent provider, so manual mapping is no longer required in the common tmux / WezTerm / Ghostty cases.
+
+## Codex Hook Integration
+
+This machine already exposes Codex CLI hook support through `~/.codex/hooks.json`, and Claude Island now includes a Codex bridge hook at:
+
+`./.codex/hooks/codex-island-hook.py`
+
+Install it with:
+
+```bash
+./scripts/install-codex-hooks.sh
+```
+
+That installer merges the Claude Island hook into `~/.codex/hooks.json` for:
+
+- `SessionStart`
+- `UserPromptSubmit`
+- `Notification`
+- `Stop`
+
+## Gemini CLI Hook Integration
+
+Gemini CLI supports project-level hooks in `.gemini/settings.json`, so this repo now includes:
+
+- `./.gemini/settings.json`
+- `./.gemini/hooks/gemini-island-hook.py`
+
+Enable them with:
+
+```bash
+./scripts/install-gemini-hooks.sh
+```
+
+Once `gemini` is installed, launch it from this project directory and Claude Island will receive `SessionStart`, `BeforeAgent`, `BeforeTool`, `AfterTool`, `AfterAgent`, `Notification`, and `SessionEnd` events.
+
+## Notch-Aware Layout
+
+The compact notch bar now derives its geometry directly from macOS screen APIs instead of project-local width tuning:
+
+- `NSScreen.safeAreaInsets`
+- `NSScreen.auxiliaryTopLeftArea`
+- `NSScreen.auxiliaryTopRightArea`
+
+Claude Island uses those runtime values to determine:
+
+- how wide the real notch gap is
+- how much left-side and right-side space is actually available
+- where the compact bar should anchor horizontally on the current screen
+
+The bar then measures its own left and right content widths and clamps them into those system-provided regions, so it behaves more like a native notch-aware top bar on both notch and non-notch displays.

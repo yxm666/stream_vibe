@@ -1,0 +1,95 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "name": "claude-island-session-start",
+            "type": "command",
+            "command": "python3 \"$GEMINI_PROJECT_DIR\"/.gemini/hooks/gemini-island-hook.py",
+            "timeout": 5000
+          }
+        ]
+      }
+    ],
+    "BeforeAgent": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "name": "claude-island-before-agent",
+            "type": "command",
+            "command": "python3 \"$GEMINI_PROJECT_DIR\"/.gemini/hooks/gemini-island-hook.py",
+            "timeout": 5000
+          }
+        ]
+      }
+    ],
+    "BeforeTool": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "name": "claude-island-before-tool",
+            "type": "command",
+            "command": "python3 \"$GEMINI_PROJECT_DIR\"/.gemini/hooks/gemini-island-hook.py",
+            "timeout": 5000
+          }
+        ]
+      }
+    ],
+    "AfterTool": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "name": "claude-island-after-tool",
+            "type": "command",
+            "command": "python3 \"$GEMINI_PROJECT_DIR\"/.gemini/hooks/gemini-island-hook.py",
+            "timeout": 5000
+          }
+        ]
+      }
+    ],
+    "AfterAgent": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "name": "claude-island-after-agent",
+            "type": "command",
+            "command": "python3 \"$GEMINI_PROJECT_DIR\"/.gemini/hooks/gemini-island-hook.py",
+            "timeout": 5000
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "name": "claude-island-notification",
+            "type": "command",
+            "command": "python3 \"$GEMINI_PROJECT_DIR\"/.gemini/hooks/gemini-island-hook.py",
+            "timeout": 5000
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "name": "claude-island-session-end",
+            "type": "command",
+            "command": "python3 \"$GEMINI_PROJECT_DIR\"/.gemini/hooks/gemini-island-hook.py",
+            "timeout": 5000
+          }
+        ]
+      }
+    ]
+  }
+}

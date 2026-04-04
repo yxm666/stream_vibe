@@ -12,6 +12,7 @@ final class WezTermAdapter: BaseAdapter, TerminalAdapter {
         let title: String
         let foreground_text_label: String?
         let is_active: Bool
+        let current_working_dir: String?
     }
 
     // MARK: - Session Discovery
@@ -31,7 +32,9 @@ final class WezTermAdapter: BaseAdapter, TerminalAdapter {
                     shellPID: nil,
                     state: .idle,
                     lastActivity: .now,
-                    currentProcess: pane.foreground_text_label?.isEmpty == false ? pane.foreground_text_label : nil
+                    currentProcess: pane.foreground_text_label?.isEmpty == false ? pane.foreground_text_label : nil,
+                    workingDirectory: normalizeWorkingDirectory(pane.current_working_dir),
+                    windowTitle: pane.title
                 )
             }
         } catch {
@@ -81,7 +84,7 @@ final class WezTermAdapter: BaseAdapter, TerminalAdapter {
 
     func focusSession(_ session: Session) async {
         let paneID = session.id.replacingOccurrences(of: "wez-", with: "")
-        try? await shell("wezterm", "cli", "activate-pane", "--pane-id", paneID)
+        _ = try? await shell("wezterm", "cli", "activate-pane", "--pane-id", paneID)
     }
 
     // MARK: - Helpers
@@ -91,5 +94,13 @@ final class WezTermAdapter: BaseAdapter, TerminalAdapter {
             return title
         }
         return "pane \(pane.pane_id)"
+    }
+
+    private func normalizeWorkingDirectory(_ raw: String?) -> String? {
+        guard let raw, !raw.isEmpty else { return nil }
+        if raw.hasPrefix("file://"), let url = URL(string: raw) {
+            return url.path
+        }
+        return raw
     }
 }

@@ -14,6 +14,7 @@ final class CompositeAdapter {
         var detected: [any TerminalAdapter] = []
         if isInPath("wezterm") { detected.append(WezTermAdapter()) }
         if isInPath("tmux") { detected.append(TmuxAdapter()) }
+        if isAppInstalled("Ghostty") { detected.append(GhosttyAdapter()) }
         return self.init(adapters: detected)
     }
 
@@ -54,5 +55,10 @@ final class CompositeAdapter {
         try? process.run()
         process.waitUntilExit()
         return process.terminationStatus == 0
+    }
+
+    private static func isAppInstalled(_ appName: String) -> Bool {
+        FileManager.default.fileExists(atPath: "/Applications/\(appName).app")
+            || FileManager.default.fileExists(atPath: NSHomeDirectory() + "/Applications/\(appName).app")
     }
 }

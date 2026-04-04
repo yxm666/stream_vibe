@@ -9,13 +9,21 @@ final class TmuxAdapter: BaseAdapter, TerminalAdapter {
 
     func discoverSessions() async -> [Session] {
         do {
-            // Format: session_name:window_index.pane_index,current_command
-            let raw = try await shell("tmux", "list-sessions", "-F", "#{session_name}:#{window_index}.#{pane_index},#{pane_current_command}")
+            // Format: session_name:window_index.pane_index,current_command,current_path,pane_title
+            let raw = try await shell(
+                "tmux",
+                "list-panes",
+                "-a",
+                "-F",
+                "#{session_name}:#{window_index}.#{pane_index},#{pane_current_command},#{pane_current_path},#{pane_title}"
+            )
             return raw.split(separator: "\n").compactMap { line -> Session? in
-                let parts = line.split(separator: ",", maxSplits: 1)
-                guard parts.count == 2 else { return nil }
+                let parts = line.split(separator: ",", maxSplits: 3, omittingEmptySubsequences: false)
+                guard parts.count >= 3 else { return nil }
                 let ident = parts[0]
                 let currentCmd = String(parts[1])
+                let currentPath = String(parts[2])
+                let paneTitle = parts.count > 3 ? String(parts[3]) : ""
 
                 let components = ident.split(separator: ":")
                 guard components.count == 2 else { return nil }
@@ -28,7 +36,9 @@ final class TmuxAdapter: BaseAdapter, TerminalAdapter {
                     shellPID: nil,
                     state: currentCmd.isEmpty || currentCmd == "zsh" || currentCmd == "bash" ? .idle : .running,
                     lastActivity: .now,
-                    currentProcess: currentCmd.isEmpty ? nil : currentCmd
+                    currentProcess: currentCmd.isEmpty ? nil : currentCmd,
+                    workingDirectory: currentPath.isEmpty ? nil : currentPath,
+                    windowTitle: paneTitle.isEmpty ? nil : paneTitle
                 )
             }
         } catch {
@@ -78,6 +88,6 @@ final class TmuxAdapter: BaseAdapter, TerminalAdapter {
 
     func focusSession(_ session: Session) async {
         let name = session.id.replacingOccurrences(of: "tmux-", with: "")
-        try? await shell("tmux", "switch-client", "-t", name)
+        _ = try? await shell("tmux", "switch-client", "-t", name)
     }
 }

@@ -9,6 +9,8 @@ struct Session: Identifiable, Equatable {
     var state: SessionState              // Current state
     var lastActivity: Date               // Last time activity was detected
     var currentProcess: String?          // Name of running foreground process
+    var workingDirectory: String?        // Best-effort cwd for session/pane
+    var windowTitle: String?             // Raw terminal title when available
 
     var isActive: Bool {
         state != .stopped
