@@ -23,7 +23,6 @@ struct ClaudeIslandApp: App {
             ClaudeIslandRootView(agentManager: appDelegate.agentManager)
         }
         .defaultSize(width: 1240, height: 820)
-        .windowResizability(.contentSize)
         .commands {
             CommandGroup(replacing: .newItem) {}
         }

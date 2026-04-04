@@ -22,10 +22,10 @@ struct ClaudeIslandRootView: View {
         .onAppear {
             reconcileSelection()
         }
-        .onChange(of: agentManager.runs.map(\.id)) { _, _ in
+        .onChange(of: agentManager.runs.map(\.id)) { _ in
             reconcileSelection()
         }
-        .onChange(of: agentManager.sessions.map(\.id)) { _, _ in
+        .onChange(of: agentManager.sessions.map(\.id)) { _ in
             reconcileSelection()
         }
     }
@@ -285,7 +285,7 @@ private struct RunDetailPanel: View {
                 if !run.recentActivities.isEmpty {
                     DetailCard(title: "Recent Activity") {
                         VStack(alignment: .leading, spacing: 12) {
-                            ForEach(run.recentActivities, id: \.timestamp) { activity in
+                            ForEach(Array(run.recentActivities.enumerated()), id: \.offset) { _, activity in
                                 HStack(alignment: .top, spacing: 10) {
                                     Image(systemName: activity.icon)
                                         .foregroundStyle(ClaudeIslandTheme.running)
@@ -678,7 +678,7 @@ private struct EmptyStateCard: View {
 
 private struct DetailCard<Content: View>: View {
     let title: String
-    @ViewBuilder let content: Content
+    let content: Content
 
     init(title: String, @ViewBuilder content: () -> Content) {
         self.title = title
@@ -733,7 +733,7 @@ private struct InfoBadge: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
             .background(
-                Capsule(style: .continuous)
+                Capsule()
                     .fill(Color.white.opacity(0.72))
             )
     }
@@ -750,7 +750,7 @@ private struct StatusBadge: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
             .background(
-                Capsule(style: .continuous)
+                Capsule()
                     .fill(tint.opacity(0.12))
             )
     }
@@ -766,7 +766,7 @@ private struct ClaudeIslandButtonStyle: ButtonStyle {
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
             .background(
-                Capsule(style: .continuous)
+                Capsule()
                     .fill(tint.opacity(configuration.isPressed ? 0.8 : 1.0))
             )
     }
