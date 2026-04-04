@@ -55,10 +55,9 @@ private final class KeyableWindow: NSWindow {
 private final class OverlayWindowController {
     private let window: KeyableWindow
     private var isExpanded = false
-    private var refreshTimer: Timer?
 
     init(agentManager: AgentManager) {
-        guard let screen = NSScreen.main else { fatalError("No screen available") }
+        guard let screen = Self.primaryScreen() else { fatalError("No screen available") }
 
         let frame = Self.notchRect(on: screen, expanded: false)
 
@@ -68,60 +67,38 @@ private final class OverlayWindowController {
             backing: .buffered,
             defer: false
         )
-        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.maximumWindow)) + 1)
+        window.level = NSWindow.Level.statusBar
         window.hasShadow = false
         window.backgroundColor = .clear
         window.isOpaque = false
         window.collectionBehavior = [.stationary, .ignoresCycle, .canJoinAllSpaces]
         window.ignoresMouseEvents = false
 
-        let rootView = NotchOverlayView(
-            agentManager: agentManager,
-            onToggleExpand: { [weak self] expanding in
-                self?.setExpanded(expanding)
-            }
-        )
+        let rootView = NotchOverlayView(agentManager: agentManager)
         window.contentView = NSHostingView(rootView: rootView)
         window.orderFrontRegardless()
-
-        // Periodically refresh position to handle lid close/open
-        refreshTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
-            self?.refreshPosition()
-        }
     }
 
-    private func refreshPosition() {
-        guard let screen = NSScreen.main else { return }
-        let rect = Self.notchRect(on: screen, expanded: isExpanded)
-        if window.frame != rect {
-            window.setFrame(rect, display: true, animate: false)
-            window.orderFrontRegardless()
+    private static func primaryScreen() -> NSScreen? {
+        if let notchScreen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) {
+            return notchScreen
         }
-    }
-
-    private func setExpanded(_ value: Bool) {
-        guard isExpanded != value else { return }
-        isExpanded = value
-        guard let screen = NSScreen.main else { return }
-        let rect = Self.notchRect(on: screen, expanded: isExpanded)
-        window.setFrame(rect, display: true, animate: false)
-        window.orderFrontRegardless()
+        return NSScreen.screens.first ?? NSScreen.main
     }
 
     private static func notchRect(on screen: NSScreen, expanded: Bool) -> CGRect {
         let barHeight: CGFloat = Theme.notchHeight
-        let anchorY: CGFloat = screen.frame.maxY
         let centerX = screen.frame.origin.x + screen.frame.width / 2
 
         let width: CGFloat = expanded ? Theme.expandedWidth : Theme.notchWidth
         let height: CGFloat = expanded ? barHeight + Theme.expandedPanelHeight : barHeight
         let x = centerX - width / 2
-        return CGRect(x: x, y: anchorY - height, width: width, height: height)
+
+        let y = screen.frame.maxY - height
+        return CGRect(x: x, y: y, width: width, height: height)
     }
 
     func close() {
-        refreshTimer?.invalidate()
-        refreshTimer = nil
         window.orderOut(nil)
         window.close()
     }

@@ -41,9 +41,9 @@ enum Theme {
     static let codeFont = Font.system(size: 11, weight: .regular, design: .monospaced)
 
     // Dimensions
-    static let notchWidth: CGFloat = 180
-    static let notchHeight: CGFloat = 24
-    static let notchRadius: CGFloat = 12
+    static let notchWidth: CGFloat = 280
+    static let notchHeight: CGFloat = 32
+    static let notchRadius: CGFloat = 16
     static let cornerRadius: CGFloat = 22
     static let dockRadius: CGFloat = 13
     static let cardSpacing: CGFloat = 10
