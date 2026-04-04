@@ -87,8 +87,8 @@ struct ExpandedPanel: View {
             Spacer()
 
             HStack(spacing: 8) {
-                summaryChip("\(runningCount) Active")
-                summaryChip("\(waitingCount) Waiting")
+                summaryChip("\(runningCount) Running")
+                summaryChip("\(waitingCount) Blocked")
                 summaryChip("\(completedCount) Done")
             }
 
@@ -132,9 +132,9 @@ struct ExpandedPanel: View {
 
     private var summaryLine: String {
         if let first = agentManager.runs.first {
-            return "\(first.provider.displayName) inbox · \(agentManager.runs.count) tracked runs"
+            return "\(first.provider.displayName) workstream · \(agentManager.runs.count) live items"
         }
-        return "Agent inbox · waiting for the next run"
+        return "Agent workstream · waiting for the next run"
     }
 
     private var runningCount: Int {

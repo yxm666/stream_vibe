@@ -40,7 +40,7 @@ enum Theme {
     static let padding: CGFloat = 14
     static let panelGap: CGFloat = 10
     static let expandedWidth: CGFloat = 760
-    static let expandedPanelHeight: CGFloat = 300
+    static let expandedPanelHeight: CGFloat = 360
     static func expandedHeight(topBarHeight: CGFloat) -> CGFloat { topBarHeight + panelGap + expandedPanelHeight }
     static let cardHeight: CGFloat = 32
 }

@@ -1,36 +1,16 @@
 import AppKit
 import SwiftUI
 
-extension Notification.Name {
-    static let overlayExpansionDidChange = Notification.Name("StreamVibe.overlayExpansionDidChange")
-}
-
-/// Application delegate that manages the overlay window lifecycle.
+/// Application delegate that manages one overlay window per attached display.
 @MainActor
-class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
-    var window: NSWindow!
-    private var isExpanded = false
-    private let notchLayout = NotchLayoutStore.shared
+class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = AppSettingsStore.shared
-    private let agentManager = AgentManager.shared
-    private var trackedScreen: NSScreen?
-    private var mouseTrackingTimer: Timer?
+    private let agentManager = AgentManager()
+    private var overlays: [CGDirectDisplayID: OverlayWindowController] = [:]
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         agentManager.start()
-        createOverlayWindow()
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(handleOverlayExpansion(_:)),
-            name: .overlayExpansionDidChange,
-            object: nil
-        )
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(handleOverlayLayoutMetricsChange),
-            name: .overlayLayoutMetricsDidChange,
-            object: nil
-        )
+
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(handleScreenParametersChange),
@@ -43,175 +23,149 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             name: .appSettingsDidChange,
             object: nil
         )
-        applyWindowBehavior()
-        startMouseTracking()
-        updateOverlayVisibility()
+
+        syncOverlayWindows()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        mouseTrackingTimer?.invalidate()
-        mouseTrackingTimer = nil
         agentManager.stop()
-    }
-
-    private func createOverlayWindow() {
-        let panel = OverlayPanel(
-            contentRect: calculateRect(expanded: false),
-            styleMask: [.borderless],
-            backing: .buffered,
-            defer: false
-        )
-        panel.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
-        panel.hasShadow = false
-        panel.backgroundColor = .clear
-        panel.isOpaque = false
-        panel.hidesOnDeactivate = false
-        panel.isMovable = false
-        panel.isMovableByWindowBackground = false
-        panel.ignoresMouseEvents = false
-        panel.delegate = self
-        panel.contentView = NSHostingView(rootView: NotchOverlayView())
-        window = panel
-    }
-
-    @objc
-    private func handleOverlayExpansion(_ notification: Notification) {
-        isExpanded = (notification.userInfo?["expanded"] as? Bool) ?? false
-        syncWindowFrame(animated: true)
-        if isExpanded {
-            NSApp.activate(ignoringOtherApps: true)
-            window.makeKeyAndOrderFront(nil)
-        } else {
-            window.orderFrontRegardless()
-        }
-    }
-
-    @objc
-    private func handleOverlayLayoutMetricsChange() {
-        syncWindowFrame(animated: false)
     }
 
     @objc
     private func handleScreenParametersChange() {
-        refreshTrackedScreen(force: true)
-        syncWindowFrame(animated: false)
+        syncOverlayWindows()
     }
 
     @objc
     private func handleSettingsChange() {
-        applyWindowBehavior()
-        refreshTrackedScreen(force: true)
-        updateOverlayVisibility()
+        for overlay in overlays.values {
+            overlay.applyWindowBehavior(showOnAllSpaces: settings.showOnAllSpaces)
+            overlay.updateVisibility(enabled: settings.overlayEnabled)
+            overlay.updateFrame(animated: true)
+        }
     }
 
-    private func calculateRect(expanded: Bool) -> CGRect {
-        guard let screen = trackedScreen
-            ?? NotchLayoutStore.screenContainingMouse()
-            ?? window?.screen
-            ?? NSScreen.main
-        else {
-            return CGRect(
-                x: 0,
-                y: 0,
-                width: expanded ? Theme.expandedWidth : notchLayout.metrics.compactWidth,
-                height: expanded ? Theme.expandedHeight(topBarHeight: notchLayout.metrics.topBarHeight) : notchLayout.metrics.topBarHeight
-            )
+    private func syncOverlayWindows() {
+        let screens = NSScreen.screens
+        let activeIDs = Set(screens.map(OverlayWindowController.displayID(for:)))
+
+        for screen in screens {
+            let displayID = OverlayWindowController.displayID(for: screen)
+            if let overlay = overlays[displayID] {
+                overlay.updateScreen(screen)
+            } else {
+                overlays[displayID] = OverlayWindowController(screen: screen, agentManager: agentManager)
+            }
         }
 
-        let metrics = notchLayout.update(for: screen)
-        let screenFrame = metrics.screenFrame
-        let visibleFrame = metrics.visibleFrame
+        for (displayID, overlay) in overlays where !activeIDs.contains(displayID) {
+            overlay.close()
+            overlays.removeValue(forKey: displayID)
+        }
 
-        let width = expanded
-            ? min(Theme.expandedWidth, max(420, visibleFrame.width - 48))
-            : min(metrics.compactWidth, max(220, screenFrame.width - 80))
-        let height = expanded ? Theme.expandedHeight(topBarHeight: metrics.topBarHeight) : metrics.topBarHeight
-        let anchorX = metrics.notchMidX ?? screenFrame.midX
-        let minX = screenFrame.minX + 12
-        let maxX = screenFrame.maxX - width - 12
-        let x = min(max(anchorX - width / 2, minX), maxX)
-        let y = screenFrame.maxY - height
-        return CGRect(x: x, y: y, width: width, height: height)
+        for overlay in overlays.values {
+            overlay.applyWindowBehavior(showOnAllSpaces: settings.showOnAllSpaces)
+            overlay.updateVisibility(enabled: settings.overlayEnabled)
+            overlay.updateFrame(animated: false)
+        }
+    }
+}
+
+@MainActor
+private final class OverlayWindowController {
+    private(set) var screen: NSScreen
+    private let agentManager: AgentManager
+    private let notchLayout = NotchLayoutStore()
+    private(set) var window: NSWindow
+    private var isExpanded = false
+
+    static func displayID(for screen: NSScreen) -> CGDirectDisplayID {
+        let key = NSDeviceDescriptionKey("NSScreenNumber")
+        return screen.deviceDescription[key] as? CGDirectDisplayID ?? 0
     }
 
-    private func applyWindowBehavior() {
+    init(screen: NSScreen, agentManager: AgentManager) {
+        self.screen = screen
+        self.agentManager = agentManager
+        self.window = NSWindow(
+            contentRect: .zero,
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false,
+            screen: screen
+        )
+
+        window.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
+        window.hasShadow = false
+        window.backgroundColor = .clear
+        window.isOpaque = false
+
+        notchLayout.onMetricsChange = { [weak self] in
+            self?.updateFrame(animated: true)
+        }
+
+        window.contentView = NSHostingView(
+            rootView: NotchOverlayView(agentManager: agentManager, notchLayout: notchLayout) { [weak self] expanded in
+                self?.isExpanded = expanded
+                self?.updateFrame(animated: true)
+            }
+        )
+    }
+
+    func updateScreen(_ screen: NSScreen) {
+        self.screen = screen
+    }
+
+    func updateFrame(animated: Bool) {
+        window.setFrame(calculateRect(), display: true, animate: animated)
+    }
+
+    func applyWindowBehavior(showOnAllSpaces: Bool) {
         var behavior: NSWindow.CollectionBehavior = [.stationary, .ignoresCycle]
-        if settings.showOnAllSpaces {
+        if showOnAllSpaces {
             behavior.insert(.canJoinAllSpaces)
             behavior.insert(.fullScreenAuxiliary)
         }
         window.collectionBehavior = behavior
     }
 
-    private func updateOverlayVisibility() {
-        guard settings.overlayEnabled else {
-            isExpanded = false
-            window.orderOut(nil)
-            return
-        }
-
-        refreshTrackedScreen(force: false)
-        let metrics = notchLayout.update(for: trackedScreen)
-        guard metrics.hasNotch else {
-            isExpanded = false
-            window.orderOut(nil)
-            return
-        }
-
-        syncWindowFrame(animated: false)
-        if isExpanded {
-            window.makeKeyAndOrderFront(nil)
-        } else {
+    func updateVisibility(enabled: Bool) {
+        if enabled {
             window.orderFrontRegardless()
+            NSApp.deactivate()
+        } else {
+            window.orderOut(nil)
         }
     }
 
-    private func startMouseTracking() {
-        mouseTrackingTimer?.invalidate()
-        mouseTrackingTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                self?.refreshTrackedScreen(force: false)
-                self?.updateOverlayVisibility()
-            }
+    func close() {
+        window.orderOut(nil)
+        window.close()
+    }
+
+    private func calculateRect() -> CGRect {
+        let metrics = notchLayout.update(for: screen)
+        let visibleFrame = screen.visibleFrame
+        let expandedWidthFloor: CGFloat = 520
+
+        let compactLimit: CGFloat
+        if metrics.usesAuxiliaryNotchLayout {
+            compactLimit = min(visibleFrame.width - 220, metrics.centerGapWidth + 92)
+        } else {
+            compactLimit = visibleFrame.width - 120
         }
-        RunLoop.main.add(mouseTrackingTimer!, forMode: .common)
-    }
 
-    private func refreshTrackedScreen(force: Bool) {
-        if isExpanded, !force, window.isKeyWindow {
-            trackedScreen = window.screen
-            notchLayout.update(for: trackedScreen)
-            return
-        }
-
-        let next = NotchLayoutStore.screenContainingMouse()
-            ?? window.screen
-            ?? NSScreen.main
-
-        guard force || !isSameScreen(trackedScreen, next) else { return }
-        trackedScreen = next
-        notchLayout.update(for: next)
-    }
-
-    private func syncWindowFrame(animated: Bool) {
-        guard settings.overlayEnabled, notchLayout.metrics.hasNotch else { return }
-        let targetFrame = calculateRect(expanded: isExpanded)
-        window.setFrame(targetFrame, display: true, animate: animated)
-    }
-
-    private func isSameScreen(_ lhs: NSScreen?, _ rhs: NSScreen?) -> Bool {
-        guard let lhs, let rhs else { return lhs == nil && rhs == nil }
-        return lhs.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
-            == rhs.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
-    }
-
-    func windowDidResignKey(_ notification: Notification) {
-        guard isExpanded else { return }
-        isExpanded = false
-        NotificationCenter.default.post(
-            name: .overlayExpansionDidChange,
-            object: nil,
-            userInfo: ["expanded": false]
-        )
+        let availableExpandedWidth = max(360, visibleFrame.width - 48)
+        let preferredExpandedWidth = min(Theme.expandedWidth, max(expandedWidthFloor, availableExpandedWidth))
+        let width = isExpanded
+            ? min(preferredExpandedWidth, visibleFrame.width - 16)
+            : min(metrics.compactWidth, compactLimit)
+        let height = isExpanded ? Theme.expandedHeight(topBarHeight: metrics.topBarHeight) : metrics.topBarHeight
+        let anchorX = metrics.notchMidX ?? visibleFrame.midX
+        let proposedX = anchorX - width / 2
+        let x = min(max(proposedX, visibleFrame.minX), visibleFrame.maxX - width)
+        let anchorY: CGFloat = metrics.hasNotch ? screen.frame.maxY : visibleFrame.maxY
+        let y = anchorY - height
+        return CGRect(x: x, y: y, width: width, height: height)
     }
 }

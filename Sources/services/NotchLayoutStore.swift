@@ -1,14 +1,8 @@
 import AppKit
 import Foundation
 
-extension Notification.Name {
-    static let overlayLayoutMetricsDidChange = Notification.Name("StreamVibe.overlayLayoutMetricsDidChange")
-}
-
 struct NotchLayoutMetrics: Equatable {
     let hasNotch: Bool
-    let screenFrame: NSRect
-    let visibleFrame: NSRect
     let safeAreaInsets: NSEdgeInsets
     let leftAuxiliaryArea: NSRect?
     let rightAuxiliaryArea: NSRect?
@@ -29,14 +23,34 @@ struct NotchLayoutMetrics: Equatable {
         min(measuredRightContentWidth, rightAvailableWidth)
     }
 
+    var usesAuxiliaryNotchLayout: Bool {
+        leftAuxiliaryArea != nil && rightAuxiliaryArea != nil && centerGapWidth > 0
+    }
+
+    var leftWingWidth: CGFloat {
+        if usesAuxiliaryNotchLayout {
+            return min(leftAvailableWidth, max(32, leftContentWidth + (horizontalPadding * 2)))
+        }
+        return leftContentWidth + (horizontalPadding * 2)
+    }
+
+    var rightWingWidth: CGFloat {
+        if usesAuxiliaryNotchLayout {
+            return min(rightAvailableWidth, max(40, rightContentWidth + (horizontalPadding * 2)))
+        }
+        return rightContentWidth + (horizontalPadding * 2)
+    }
+
     var compactWidth: CGFloat {
-        leftContentWidth + centerGapWidth + rightContentWidth + (horizontalPadding * 2)
+        if usesAuxiliaryNotchLayout {
+            return leftWingWidth + centerGapWidth + rightWingWidth
+        }
+        let standardGap: CGFloat = rightContentWidth > 0 ? 10 : 0
+        return leftContentWidth + rightContentWidth + (horizontalPadding * 2) + standardGap
     }
 
     static let fallback = NotchLayoutMetrics(
         hasNotch: false,
-        screenFrame: .zero,
-        visibleFrame: .zero,
         safeAreaInsets: NSEdgeInsets(top: 0, left: 0, bottom: 0, right: 0),
         leftAuxiliaryArea: nil,
         rightAuxiliaryArea: nil,
@@ -52,8 +66,6 @@ struct NotchLayoutMetrics: Equatable {
 
     static func == (lhs: NotchLayoutMetrics, rhs: NotchLayoutMetrics) -> Bool {
         lhs.hasNotch == rhs.hasNotch &&
-        lhs.screenFrame == rhs.screenFrame &&
-        lhs.visibleFrame == rhs.visibleFrame &&
         lhs.safeAreaInsets.top == rhs.safeAreaInsets.top &&
         lhs.safeAreaInsets.left == rhs.safeAreaInsets.left &&
         lhs.safeAreaInsets.bottom == rhs.safeAreaInsets.bottom &&
@@ -72,26 +84,32 @@ struct NotchLayoutMetrics: Equatable {
 }
 
 final class NotchLayoutStore: ObservableObject {
-    static let shared = NotchLayoutStore()
-
     @Published private(set) var metrics = NotchLayoutMetrics.fallback
+    var onMetricsChange: (() -> Void)?
 
-    private let horizontalPadding: CGFloat = 12
+    private let horizontalPadding: CGFloat = 10
     private let verticalPadding: CGFloat = 6
-    private let fallbackHeight: CGFloat = 32
+    private let fallbackHeight: CGFloat = 28
 
     private var measuredLeftContentWidth: CGFloat = 0
     private var measuredRightContentWidth: CGFloat = 0
     private var currentScreen: NSScreen?
 
-    private init() {}
+    init() {}
 
-    static func screenContainingMouse() -> NSScreen? {
-        screen(containing: NSEvent.mouseLocation)
-    }
-
-    static func screen(containing point: NSPoint) -> NSScreen? {
-        NSScreen.screens.first { $0.frame.contains(point) }
+    /// Find the best screen for the notch overlay.
+    /// Prefers screens with a notch (auxiliary top areas).
+    /// Falls back to the primary/main screen.
+    static func bestScreen() -> NSScreen? {
+        let screens = NSScreen.screens
+        // First, look for a screen with a notch
+        for screen in screens {
+            if screen.auxiliaryTopLeftArea != nil && screen.auxiliaryTopRightArea != nil {
+                return screen
+            }
+        }
+        // Fallback: primary screen or main screen
+        return screens.first ?? NSScreen.main
     }
 
     @discardableResult
@@ -135,7 +153,7 @@ final class NotchLayoutStore: ObservableObject {
     private func publish(_ next: NotchLayoutMetrics) {
         guard next != metrics else { return }
         metrics = next
-        NotificationCenter.default.post(name: .overlayLayoutMetricsDidChange, object: nil)
+        onMetricsChange?()
     }
 
     private static func makeMetrics(
@@ -149,8 +167,6 @@ final class NotchLayoutStore: ObservableObject {
         guard let screen else {
             return NotchLayoutMetrics(
                 hasNotch: false,
-                screenFrame: .zero,
-                visibleFrame: .zero,
                 safeAreaInsets: NSEdgeInsets(top: 0, left: 0, bottom: 0, right: 0),
                 leftAuxiliaryArea: nil,
                 rightAuxiliaryArea: nil,
@@ -165,9 +181,8 @@ final class NotchLayoutStore: ObservableObject {
             )
         }
 
-        let screenFrame = screen.frame
-        let visibleFrame = screen.visibleFrame
         let safeInsets = screen.safeAreaInsets
+        let visibleFrame = screen.visibleFrame
         let leftAuxiliaryArea = screen.auxiliaryTopLeftArea
         let rightAuxiliaryArea = screen.auxiliaryTopRightArea
 
@@ -184,8 +199,6 @@ final class NotchLayoutStore: ObservableObject {
 
             return NotchLayoutMetrics(
                 hasNotch: true,
-                screenFrame: screenFrame,
-                visibleFrame: visibleFrame,
                 safeAreaInsets: safeInsets,
                 leftAuxiliaryArea: leftAuxiliaryArea,
                 rightAuxiliaryArea: rightAuxiliaryArea,
@@ -200,16 +213,16 @@ final class NotchLayoutStore: ObservableObject {
             )
         }
 
+        let standardAvailableWidth = max(0, visibleFrame.width - (horizontalPadding * 2))
+
         return NotchLayoutMetrics(
             hasNotch: false,
-            screenFrame: screenFrame,
-            visibleFrame: visibleFrame,
             safeAreaInsets: safeInsets,
             leftAuxiliaryArea: nil,
             rightAuxiliaryArea: nil,
-            notchMidX: screen.frame.midX,
-            leftAvailableWidth: .greatestFiniteMagnitude,
-            rightAvailableWidth: .greatestFiniteMagnitude,
+            notchMidX: nil,
+            leftAvailableWidth: standardAvailableWidth,
+            rightAvailableWidth: standardAvailableWidth,
             centerGapWidth: 0,
             horizontalPadding: horizontalPadding,
             topBarHeight: fallbackHeight,

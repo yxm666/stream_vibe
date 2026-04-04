@@ -3,8 +3,6 @@ import Foundation
 /// Central state container for agent runs plus terminal linkage.
 @MainActor
 final class AgentManager: ObservableObject {
-    static let shared = AgentManager()
-
     @Published private(set) var runs: [AgentRun] = []
     @Published private(set) var sessions: [Session] = []
 
@@ -15,7 +13,6 @@ final class AgentManager: ObservableObject {
     private let responseWriter: AgentResponseWriter
     private var refreshTask: Task<Void, Never>?
     private var runsByID: [String: AgentRun] = [:]
-    private var isStarted = false
 
     init() {
         self.bridgeServer = AgentBridgeServer()
@@ -34,9 +31,6 @@ final class AgentManager: ObservableObject {
     }
 
     func start() {
-        guard !isStarted else { return }
-        isStarted = true
-
         // Auto-discover and register terminal adapters
         AdapterRegistry.shared.autoDiscover()
 
@@ -45,8 +39,6 @@ final class AgentManager: ObservableObject {
     }
 
     func stop() {
-        guard isStarted else { return }
-        isStarted = false
         refreshTask?.cancel()
         refreshTask = nil
         bridgeServer.stop()

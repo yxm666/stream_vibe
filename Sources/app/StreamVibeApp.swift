@@ -9,15 +9,15 @@ struct StreamVibeApp: App {
             MenuBarContentView()
         }
 
-        WindowGroup("Inbox", id: "inbox") {
-            InboxWindowView()
-        }
-        .defaultSize(width: Theme.expandedWidth + 24, height: Theme.expandedPanelHeight + 52)
-
         WindowGroup("Settings", id: "settings") {
             SettingsView()
         }
         .defaultSize(width: 440, height: 260)
+
+        WindowGroup("Skills", id: "skills") {
+            SkillsView()
+        }
+        .defaultSize(width: 820, height: 680)
     }
 }
 
@@ -34,14 +34,14 @@ private struct MenuBarContentView: View {
 
         Divider()
 
-        Button("Open Inbox") {
-            NSApp.activate(ignoringOtherApps: true)
-            openWindow(id: "inbox")
-        }
-
         Button("Settings…") {
             NSApp.activate(ignoringOtherApps: true)
             openWindow(id: "settings")
+        }
+
+        Button("Skills…") {
+            NSApp.activate(ignoringOtherApps: true)
+            openWindow(id: "skills")
         }
 
         Divider()
