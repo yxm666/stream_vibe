@@ -4,9 +4,11 @@ import SwiftUI
 @MainActor
 final class ClaudeIslandAppDelegate: NSObject, NSApplicationDelegate {
     let agentManager = AgentManager(baseDirectory: AppSupportPaths.baseDirectory(named: "ClaudeIsland"))
+    let capabilitiesManager = CapabilitiesManager(baseDirectory: AppSupportPaths.baseDirectory(named: "ClaudeIsland"))
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         agentManager.start()
+        capabilitiesManager.refresh()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -20,7 +22,10 @@ struct ClaudeIslandApp: App {
 
     var body: some Scene {
         WindowGroup("Claude Island") {
-            ClaudeIslandRootView(agentManager: appDelegate.agentManager)
+            ClaudeIslandRootView(
+                agentManager: appDelegate.agentManager,
+                capabilitiesManager: appDelegate.capabilitiesManager
+            )
         }
         .defaultSize(width: 1240, height: 820)
         .commands {

@@ -41,6 +41,8 @@ targets:
       - path: Sources/domain
       - path: Sources/services
       - path: Sources/adapters
+      - path: Sources/capabilities/domain
+      - path: Sources/capabilities/services
     info:
       path: ClaudeIslandApp/Info.plist
       properties:

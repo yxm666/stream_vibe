@@ -3,9 +3,11 @@ import SwiftUI
 struct NotchOverlayView: View {
     @ObservedObject var agentManager: AgentManager
     @State private var isExpanded = false
+    var onResize: ((CGSize) -> Void)?
 
-    init(agentManager: AgentManager) {
+    init(agentManager: AgentManager, onResize: ((CGSize) -> Void)? = nil) {
         self.agentManager = agentManager
+        self.onResize = onResize
     }
 
     var body: some View {
@@ -13,13 +15,25 @@ struct NotchOverlayView: View {
             topBar
                 .contentShape(NotchShape(radius: Theme.notchRadius))
                 .onTapGesture {
-                    isExpanded.toggle()
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        isExpanded.toggle()
+                        let newSize = CGSize(
+                            width: isExpanded ? Theme.expandedWidth : Theme.notchWidth,
+                            height: isExpanded ? Theme.notchHeight + Theme.expandedPanelHeight : Theme.notchHeight
+                        )
+                        onResize?(newSize)
+                    }
                 }
 
             if isExpanded {
                 ExpandedPanel(
                     agentManager: agentManager,
-                    onCollapse: { isExpanded = false }
+                    onCollapse: {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            isExpanded = false
+                            onResize?(CGSize(width: Theme.notchWidth, height: Theme.notchHeight))
+                        }
+                    }
                 )
                 .transition(.opacity)
             }

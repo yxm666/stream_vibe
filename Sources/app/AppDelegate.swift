@@ -74,7 +74,19 @@ private final class OverlayWindowController {
         window.collectionBehavior = [.stationary, .ignoresCycle, .canJoinAllSpaces]
         window.ignoresMouseEvents = false
 
-        let rootView = NotchOverlayView(agentManager: agentManager)
+        let rootView = NotchOverlayView(agentManager: agentManager) { [weak window] newSize in
+            guard let window else { return }
+            let screenFrame = window.frame
+            let newWidth = newSize.width
+            let newHeight = newSize.height
+            let newX = screenFrame.origin.x + (screenFrame.width - newWidth) / 2
+            let newY = screenFrame.maxY - newHeight
+            window.setFrame(
+                CGRect(x: newX, y: newY, width: newWidth, height: newHeight),
+                display: true,
+                animate: true
+            )
+        }
         window.contentView = NSHostingView(rootView: rootView)
         window.orderFrontRegardless()
     }

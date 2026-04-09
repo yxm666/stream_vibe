@@ -1,511 +1,490 @@
 import SwiftUI
 
-private enum ClaudeIslandSelection: Hashable {
-    case overview
-    case run(String)
-    case session(String)
-}
-
 struct ClaudeIslandRootView: View {
     @ObservedObject var agentManager: AgentManager
+    @ObservedObject var capabilitiesManager: CapabilitiesManager
 
-    @State private var selection: ClaudeIslandSelection? = .overview
-
-    var body: some View {
-        NavigationSplitView {
-            sidebar
-        } detail: {
-            detail
-        }
-        .navigationSplitViewStyle(.balanced)
-        .background(ClaudeIslandTheme.windowBackground.ignoresSafeArea())
-        .onAppear {
-            reconcileSelection()
-        }
-        .onChange(of: agentManager.runs.map(\.id)) { _ in
-            reconcileSelection()
-        }
-        .onChange(of: agentManager.sessions.map(\.id)) { _ in
-            reconcileSelection()
-        }
-    }
-
-    private var sidebar: some View {
-        List(selection: $selection) {
-            Section {
-                Label("Overview", systemImage: "square.grid.2x2.fill")
-                    .tag(ClaudeIslandSelection.overview)
-            }
-
-            Section("Active Runs") {
-                if agentManager.runs.isEmpty {
-                    Text("No agent activity yet")
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(agentManager.runs) { run in
-                        SidebarRunRow(run: run)
-                            .tag(ClaudeIslandSelection.run(run.id))
-                    }
-                }
-            }
-
-            Section("Terminal Sessions") {
-                if agentManager.sessions.isEmpty {
-                    Text("No supported terminals detected")
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(agentManager.sessions) { session in
-                        SidebarSessionRow(session: session)
-                            .tag(ClaudeIslandSelection.session(session.id))
-                    }
-                }
-            }
-        }
-        .scrollContentBackground(.hidden)
-        .background(ClaudeIslandTheme.sidebarBackground)
-        .navigationTitle("Claude Island")
-    }
-
-    @ViewBuilder
-    private var detail: some View {
-        switch selection ?? .overview {
-        case .overview:
-            OverviewPanel(agentManager: agentManager)
-        case .run(let id):
-            if let run = agentManager.runs.first(where: { $0.id == id }) {
-                RunDetailPanel(agentManager: agentManager, run: run)
-            } else {
-                OverviewPanel(agentManager: agentManager)
-            }
-        case .session(let id):
-            if let session = agentManager.sessions.first(where: { $0.id == id }) {
-                SessionDetailPanel(agentManager: agentManager, session: session)
-            } else {
-                OverviewPanel(agentManager: agentManager)
-            }
-        }
-    }
-
-    private func reconcileSelection() {
-        switch selection {
-        case .overview, .none:
-            selection = .overview
-        case .run(let id):
-            if !agentManager.runs.contains(where: { $0.id == id }) {
-                selection = .overview
-            }
-        case .session(let id):
-            if !agentManager.sessions.contains(where: { $0.id == id }) {
-                selection = .overview
-            }
-        }
-    }
-}
-
-private struct SidebarRunRow: View {
-    let run: AgentRun
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Circle()
-                .fill(statusColor)
-                .frame(width: 8, height: 8)
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(run.title)
-                    .font(ClaudeIslandTheme.sidebarTitleFont)
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-
-                Text(run.provider.displayName)
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-        }
-    }
-
-    private var statusColor: Color {
-        switch run.status {
-        case .starting, .running: return ClaudeIslandTheme.running
-        case .waitingApproval, .waitingInput: return ClaudeIslandTheme.attention
-        case .completed: return ClaudeIslandTheme.completed
-        case .failed: return ClaudeIslandTheme.failed
-        case .idle: return ClaudeIslandTheme.muted
-        }
-    }
-}
-
-private struct SidebarSessionRow: View {
-    let session: Session
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Circle()
-                .fill(stateColor)
-                .frame(width: 8, height: 8)
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(session.label)
-                    .font(ClaudeIslandTheme.sidebarTitleFont)
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-
-                Text(session.terminalType.displayName)
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-        }
-    }
-
-    private var stateColor: Color {
-        switch session.state {
-        case .idle: return ClaudeIslandTheme.completed
-        case .running: return ClaudeIslandTheme.attention
-        case .error: return ClaudeIslandTheme.failed
-        case .stopped: return ClaudeIslandTheme.muted
-        }
-    }
-}
-
-private struct OverviewPanel: View {
-    @ObservedObject var agentManager: AgentManager
-
-    private var attentionCount: Int {
-        agentManager.runs.filter(\.hasPendingInteraction).count
-    }
-
-    private var runningCount: Int {
-        agentManager.runs.filter { $0.status == .running || $0.status == .starting }.count
-    }
-
-    private var failedCount: Int {
-        agentManager.runs.filter { $0.status == .failed }.count
-    }
+    @State private var repositoryInput = ""
+    @State private var selectedHosts: Set<CapabilityHost> = []
+    @State private var selectedCandidatePath: String?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Native control room for local coding agents")
-                        .font(ClaudeIslandTheme.heroFont)
-                        .foregroundStyle(ClaudeIslandTheme.ink)
-
-                    Text("Runs, approvals, terminal links, and bridge status stay in one regular macOS window instead of a notch overlay.")
-                        .font(ClaudeIslandTheme.bodyFont)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: 760, alignment: .leading)
-                }
-
-                HStack(spacing: 16) {
-                    MetricCard(title: "Attention", value: "\(attentionCount)", tint: ClaudeIslandTheme.attention)
-                    MetricCard(title: "Running", value: "\(runningCount)", tint: ClaudeIslandTheme.running)
-                    MetricCard(title: "Failed", value: "\(failedCount)", tint: ClaudeIslandTheme.failed)
-                    MetricCard(title: "Sessions", value: "\(agentManager.sessions.count)", tint: ClaudeIslandTheme.completed)
-                }
+                hero
 
                 HStack(alignment: .top, spacing: 16) {
-                    PathCard(title: "Bridge Socket", value: agentManager.socketPath)
-                    PathCard(title: "Outbox", value: agentManager.outboxPath)
+                    pathCard(
+                        title: "Bridge Socket",
+                        subtitle: "Agent lifecycle events still flow through the local bridge.",
+                        value: agentManager.socketPath
+                    )
+                    pathCard(
+                        title: "Capability Store",
+                        subtitle: "Claude Island only stores desired state and checkout cache here.",
+                        value: AppSupportPaths.baseDirectory(named: "ClaudeIsland").appendingPathComponent("capabilities", isDirectory: true).path
+                    )
                 }
 
-                VStack(alignment: .leading, spacing: 14) {
-                    SectionHeader(title: "Recent Runs", subtitle: "Most recent activity across connected agents.")
-
-                    if agentManager.runs.isEmpty {
-                        EmptyStateCard(
-                            title: "Waiting for agent events",
-                            message: "When a hook sends a bridge message, the run list will appear here."
-                        )
-                    } else {
-                        ForEach(agentManager.runs.prefix(4)) { run in
-                            OverviewRunCard(run: run, linkedSession: agentManager.session(for: run))
-                        }
-                    }
-                }
+                architectureSection
+                capabilityDiscoverySection
+                hostsSection
+                installedCapabilitiesSection
+                terminalsSection
+                recentRunsSection
             }
             .padding(28)
         }
-        .background(ClaudeIslandTheme.windowBackground)
+        .background(ClaudeIslandTheme.windowBackground.ignoresSafeArea())
+        .onAppear {
+            syncSelectedHostsWithAvailability()
+            syncSelectedCandidateWithPreview()
+        }
+        .onReceive(capabilitiesManager.$hostStatuses) { _ in
+            syncSelectedHostsWithAvailability()
+        }
+        .onReceive(capabilitiesManager.$repositoryPreview) { _ in
+            syncSelectedCandidateWithPreview()
+        }
     }
-}
 
-private struct RunDetailPanel: View {
-    @ObservedObject var agentManager: AgentManager
-    let run: AgentRun
+    private var hero: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Agent Capability Control Plane")
+                .font(ClaudeIslandTheme.heroFont)
+                .foregroundStyle(ClaudeIslandTheme.ink)
 
-    @State private var draftAnswer = ""
-
-    private var linkedSession: Session? {
-        agentManager.session(for: run)
+            Text("V1 只做一件事: 把 GitHub 上的能力解析出来，安装到 Claude Code 和 Codex 的原生位置，然后持续知道它装在哪、什么版本、健康状态如何。")
+                .font(ClaudeIslandTheme.bodyFont)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: 860, alignment: .leading)
+        }
     }
 
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                detailHeader
+    private var architectureSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            sectionHeader(
+                title: "Product Boundary",
+                subtitle: "不是再造一个 runtime，也不是再做一个 skills 目录，而是跨宿主的能力托管层。"
+            )
 
-                actionRow
+            DetailCard(title: "MVP") {
+                MetadataGrid(entries: [
+                    ("Supported Hosts", "Claude Code, Codex"),
+                    ("Supported Capability Types", "Skill"),
+                    ("Supported Actions", "Detect, Install, Status, Reinstall"),
+                    ("Install Mode", "Deploy into host-native locations, not Claude Island runtime")
+                ])
+            }
+        }
+    }
 
-                if let approval = run.pendingApproval {
-                    approvalCard(approval)
-                }
+    private var capabilityDiscoverySection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            sectionHeader(
+                title: "Capability Discovery",
+                subtitle: "输入 GitHub repo，Claude Island 负责识别可托管能力，判断哪些宿主支持，再按原生方式发起安装。"
+            )
 
-                if let question = run.pendingQuestion {
-                    questionCard(question)
-                }
+            DetailCard(title: "GitHub Source") {
+                VStack(alignment: .leading, spacing: 14) {
+                    TextField("owner/repo or https://github.com/owner/repo", text: $repositoryInput)
+                        .textFieldStyle(.roundedBorder)
 
-                if let latestMessage = run.latestMessage, !latestMessage.isEmpty {
-                    DetailCard(title: "Latest Message") {
-                        Text(latestMessage)
-                            .font(ClaudeIslandTheme.bodyFont)
-                            .foregroundStyle(.primary)
-                            .textSelection(.enabled)
+                    HStack(spacing: 10) {
+                        ForEach(capabilitiesManager.hostStatuses) { status in
+                            Toggle(isOn: binding(for: status.host)) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(status.host.displayName)
+                                    Text(status.availabilityReason)
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            .toggleStyle(.checkbox)
+                            .disabled(!status.isAvailable || capabilitiesManager.isInstalling || capabilitiesManager.isResolvingPreview)
+                        }
+                    }
+
+                    HStack(spacing: 12) {
+                        Button(capabilitiesManager.isResolvingPreview ? "Parsing…" : "Parse Capability") {
+                            Task {
+                                await capabilitiesManager.previewRepository(from: repositoryInput)
+                            }
+                        }
+                        .buttonStyle(ClaudeIslandButtonStyle(tint: ClaudeIslandTheme.running))
+                        .disabled(capabilitiesManager.isInstalling || capabilitiesManager.isResolvingPreview || repositoryInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                        if let preview = capabilitiesManager.repositoryPreview,
+                           let selectedCandidate = selectedCandidate(from: preview) {
+                            Button(capabilitiesManager.isInstalling ? "Installing…" : "Install To Selected Hosts") {
+                                Task {
+                                    await capabilitiesManager.install(
+                                        preview: preview,
+                                        candidate: selectedCandidate,
+                                        on: selectedHosts
+                                    )
+                                }
+                            }
+                            .buttonStyle(ClaudeIslandButtonStyle(tint: ClaudeIslandTheme.attention))
+                            .disabled(capabilitiesManager.isInstalling || capabilitiesManager.isResolvingPreview || selectedHosts.isEmpty)
+                        }
+
+                        Button("Refresh Status") {
+                            capabilitiesManager.refresh()
+                        }
+                        .buttonStyle(ClaudeIslandButtonStyle(tint: ClaudeIslandTheme.muted))
+                        .disabled(capabilitiesManager.isInstalling || capabilitiesManager.isResolvingPreview)
+                    }
+
+                    if let error = capabilitiesManager.lastErrorMessage {
+                        Text(error)
+                            .font(.system(size: 12, weight: .medium, design: .rounded))
+                            .foregroundStyle(ClaudeIslandTheme.failed)
+                    } else {
+                        Text(capabilitiesManager.lastStatusMessage)
+                            .font(.system(size: 12, weight: .medium, design: .rounded))
+                            .foregroundStyle(.secondary)
                     }
                 }
+            }
 
-                if !run.plan.isEmpty {
-                    DetailCard(title: "Plan") {
+            if let preview = capabilitiesManager.repositoryPreview {
+                DetailCard(title: "Parsed Capability Candidates") {
+                    VStack(alignment: .leading, spacing: 14) {
+                        MetadataGrid(entries: [
+                            ("Repository", preview.source.id),
+                            ("Canonical URL", preview.source.canonicalURL),
+                            ("Checkout Path", preview.checkoutPath),
+                            ("Git Revision", preview.sourceRevision ?? "Unavailable")
+                        ])
+
                         VStack(alignment: .leading, spacing: 10) {
-                            ForEach(Array(run.plan.enumerated()), id: \.offset) { index, item in
-                                HStack(alignment: .top, spacing: 10) {
-                                    Text("\(index + 1).")
-                                        .font(.system(size: 12, weight: .bold, design: .monospaced))
-                                        .foregroundStyle(.secondary)
-                                    Text(item)
-                                        .font(ClaudeIslandTheme.bodyFont)
-                                        .foregroundStyle(.primary)
+                            ForEach(preview.candidates) { candidate in
+                                Button {
+                                    selectedCandidatePath = candidate.absolutePath
+                                } label: {
+                                    HStack(alignment: .top, spacing: 12) {
+                                        Circle()
+                                            .fill(selectedCandidatePath == candidate.absolutePath ? ClaudeIslandTheme.running : ClaudeIslandTheme.muted.opacity(0.45))
+                                            .frame(width: 10, height: 10)
+                                            .padding(.top, 4)
+
+                                        VStack(alignment: .leading, spacing: 5) {
+                                            HStack(spacing: 8) {
+                                                Text(candidate.spec.name)
+                                                    .font(ClaudeIslandTheme.cardTitleFont)
+                                                    .foregroundStyle(.primary)
+                                                StatusBadge(label: candidate.spec.kind.displayName, tint: ClaudeIslandTheme.running)
+                                            }
+
+                                            Text("\(candidate.spec.relativePath)/\(candidate.spec.definitionFileName)")
+                                                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                                                .foregroundStyle(.secondary)
+
+                                            Text(candidate.absolutePath)
+                                                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                                                .foregroundStyle(.secondary)
+                                                .textSelection(.enabled)
+
+                                            HStack(spacing: 8) {
+                                                ForEach(candidate.spec.supportedHosts, id: \.self) { host in
+                                                    InfoBadge(text: host.displayName)
+                                                }
+                                            }
+                                        }
+
+                                        Spacer(minLength: 12)
+
+                                        if selectedCandidatePath == candidate.absolutePath {
+                                            StatusBadge(label: "Selected", tint: ClaudeIslandTheme.running)
+                                        }
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(14)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                            .fill(Color.white.opacity(selectedCandidatePath == candidate.absolutePath ? 0.84 : 0.62))
+                                    )
                                 }
+                                .buttonStyle(.plain)
                             }
                         }
                     }
                 }
+            }
+        }
+    }
 
-                if !run.recentActivities.isEmpty {
-                    DetailCard(title: "Recent Activity") {
+    private var hostsSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            sectionHeader(
+                title: "Host Adapters",
+                subtitle: "Claude Island 维护的不是技能目录，而是宿主适配器。它负责探测原生安装目录、执行原生安装方式、再回读状态。"
+            )
+
+            VStack(spacing: 12) {
+                ForEach(capabilitiesManager.hostStatuses) { status in
+                    DetailCard(title: status.host.displayName) {
                         VStack(alignment: .leading, spacing: 12) {
-                            ForEach(Array(run.recentActivities.enumerated()), id: \.offset) { _, activity in
-                                HStack(alignment: .top, spacing: 10) {
-                                    Image(systemName: activity.icon)
-                                        .foregroundStyle(ClaudeIslandTheme.running)
-                                        .frame(width: 16)
+                            HStack(spacing: 10) {
+                                StatusBadge(
+                                    label: status.isAvailable ? "Available" : "Unavailable",
+                                    tint: status.isAvailable ? ClaudeIslandTheme.completed : ClaudeIslandTheme.failed
+                                )
+                                InfoBadge(text: status.availabilityReason)
+                            }
 
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(activity.description)
-                                            .font(ClaudeIslandTheme.bodyFont)
-                                            .foregroundStyle(.primary)
-                                        if let target = activity.target, !target.isEmpty {
-                                            Text(target)
+                            MetadataGrid(entries: [
+                                ("Host", status.host.rawValue),
+                                ("Native Install Path", status.nativeInstallPath),
+                                ("Adapter Scope", "Detect, Install, Status")
+                            ])
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var installedCapabilitiesSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            sectionHeader(
+                title: "Installed Capabilities",
+                subtitle: "统一状态表只记录期望与实际安装状态。真正执行仍然发生在宿主原生位置。"
+            )
+
+            if capabilitiesManager.installedCapabilities.isEmpty {
+                EmptyStateCard(
+                    title: "Nothing managed yet",
+                    message: "先解析一个 GitHub repo 并安装一个 capability，这里才会出现托管记录。"
+                )
+            } else {
+                VStack(spacing: 12) {
+                    ForEach(capabilitiesManager.installedCapabilities) { capability in
+                        DetailCard(title: capability.spec.name) {
+                            VStack(alignment: .leading, spacing: 12) {
+                                HStack(alignment: .top) {
+                                    VStack(alignment: .leading, spacing: 5) {
+                                        HStack(spacing: 8) {
+                                            StatusBadge(label: capability.spec.kind.displayName, tint: ClaudeIslandTheme.running)
+                                            if let revision = capability.sourceRevision {
+                                                InfoBadge(text: String(revision.prefix(7)))
+                                            }
+                                        }
+
+                                        Text(capability.spec.source.canonicalURL)
+                                            .font(.system(size: 11, weight: .medium, design: .monospaced))
+                                            .foregroundStyle(.secondary)
+                                            .textSelection(.enabled)
+
+                                        Text(capability.checkoutPath)
+                                            .font(.system(size: 11, weight: .medium, design: .monospaced))
+                                            .foregroundStyle(.secondary)
+                                            .textSelection(.enabled)
+                                    }
+
+                                    Spacer(minLength: 16)
+
+                                    Button("Reinstall") {
+                                        Task { await capabilitiesManager.reinstall(capability) }
+                                    }
+                                    .buttonStyle(ClaudeIslandButtonStyle(tint: ClaudeIslandTheme.attention))
+                                    .disabled(capabilitiesManager.isInstalling || capabilitiesManager.isResolvingPreview)
+                                }
+
+                                MetadataGrid(entries: [
+                                    ("Capability ID", capability.spec.id),
+                                    ("Relative Resource Path", capability.spec.relativePath),
+                                    ("Last Updated", capability.updatedAt.formatted(date: .abbreviated, time: .shortened))
+                                ])
+
+                                ForEach(capability.installations) { installation in
+                                    VStack(alignment: .leading, spacing: 6) {
+                                        HStack {
+                                            Text(installation.host.displayName)
+                                                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                            Spacer()
+                                            StatusBadge(
+                                                label: installation.health.rawValue.capitalized,
+                                                tint: healthColor(for: installation.health)
+                                            )
+                                        }
+
+                                        if let detail = installation.detail {
+                                            Text(detail)
                                                 .font(.system(size: 11, weight: .medium, design: .monospaced))
                                                 .foregroundStyle(.secondary)
                                                 .textSelection(.enabled)
                                         }
                                     }
-
-                                    Spacer(minLength: 12)
-
-                                    Text(activity.timestamp.formatted(date: .omitted, time: .shortened))
-                                        .font(.system(size: 11, weight: .medium, design: .monospaced))
-                                        .foregroundStyle(.secondary)
+                                    .padding(12)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                            .fill(Color.white.opacity(0.56))
+                                    )
                                 }
                             }
                         }
                     }
                 }
-
-                DetailCard(title: "Run Metadata") {
-                    MetadataGrid(entries: metadataEntries)
-                }
             }
-            .padding(28)
         }
-        .background(ClaudeIslandTheme.windowBackground)
     }
 
-    private var detailHeader: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(run.title)
-                        .font(ClaudeIslandTheme.heroFont)
-                        .foregroundStyle(ClaudeIslandTheme.ink)
+    private var terminalsSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            sectionHeader(
+                title: "Detected Terminals",
+                subtitle: "原有 bridge 和 terminal 能力仍保留，但降级为控制面的辅助信息。"
+            )
 
-                    if let detail = run.detail, !detail.isEmpty {
-                        Text(detail)
-                            .font(ClaudeIslandTheme.bodyFont)
-                            .foregroundStyle(.secondary)
+            if agentManager.sessions.isEmpty {
+                EmptyStateCard(
+                    title: "No supported terminal sessions",
+                    message: "当前没有探测到 WezTerm、tmux、Ghostty、iTerm2、Warp、VS Code 或 Cursor 会话。"
+                )
+            } else {
+                VStack(spacing: 12) {
+                    ForEach(agentManager.sessions) { session in
+                        SessionConfigCard(agentManager: agentManager, session: session)
                     }
                 }
-
-                Spacer(minLength: 16)
-
-                StatusBadge(label: run.status.displayLabel, tint: statusColor)
             }
+        }
+    }
 
-            HStack(spacing: 10) {
-                InfoBadge(text: run.provider.displayName)
-                if let session = linkedSession {
-                    InfoBadge(text: session.terminalType.displayName)
+    private var recentRunsSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            sectionHeader(
+                title: "Recent Agent Activity",
+                subtitle: "运行态依旧存在，但它现在服务于能力控制面，而不是产品主叙事。"
+            )
+
+            if agentManager.runs.isEmpty {
+                EmptyStateCard(
+                    title: "Waiting for bridge events",
+                    message: "当 hook 开始往 socket 发消息后，这里会显示最近的 agent 运行记录。"
+                )
+            } else {
+                VStack(spacing: 12) {
+                    ForEach(agentManager.runs.prefix(5)) { run in
+                        RunStatusCard(agentManager: agentManager, run: run)
+                    }
                 }
-                InfoBadge(text: run.lastUpdated.formatted(date: .omitted, time: .shortened))
             }
         }
     }
 
-    private var actionRow: some View {
-        HStack(spacing: 12) {
-            Button("Focus Terminal") {
-                Task { await agentManager.focus(run) }
-            }
-            .buttonStyle(ClaudeIslandButtonStyle(tint: ClaudeIslandTheme.running))
-            .disabled(!agentManager.canFocus(run))
+    private func sectionHeader(title: String, subtitle: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(ClaudeIslandTheme.sectionFont)
+                .foregroundStyle(ClaudeIslandTheme.ink)
 
-            Button("Interrupt") {
-                Task { await agentManager.interrupt(run) }
-            }
-            .buttonStyle(ClaudeIslandButtonStyle(tint: ClaudeIslandTheme.failed))
-            .disabled(!agentManager.canInterrupt(run))
+            Text(subtitle)
+                .font(ClaudeIslandTheme.bodyFont)
+                .foregroundStyle(.secondary)
         }
     }
 
-    private func approvalCard(_ approval: ApprovalRequest) -> some View {
-        DetailCard(title: "Approval Needed") {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(approval.summary)
+    private func pathCard(title: String, subtitle: String, value: String) -> some View {
+        DetailCard(title: title) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(subtitle)
                     .font(ClaudeIslandTheme.bodyFont)
+                    .foregroundStyle(.secondary)
+
+                Text(value)
+                    .font(.system(size: 12, weight: .medium, design: .monospaced))
                     .foregroundStyle(.primary)
-
-                if let command = approval.command, !command.isEmpty {
-                    Text(command)
-                        .font(.system(size: 12, weight: .medium, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
-                }
-
-                if let files = approval.files, !files.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        ForEach(files, id: \.path) { file in
-                            HStack {
-                                Text(URL(fileURLWithPath: file.path).lastPathComponent)
-                                    .font(ClaudeIslandTheme.bodyFont)
-                                Spacer()
-                                if let additions = file.additions {
-                                    Text("+\(additions)")
-                                        .foregroundStyle(ClaudeIslandTheme.completed)
-                                }
-                                if let deletions = file.deletions {
-                                    Text("-\(deletions)")
-                                        .foregroundStyle(ClaudeIslandTheme.failed)
-                                }
-                            }
-                            .font(.system(size: 12, weight: .medium, design: .monospaced))
-                        }
-                    }
-                }
-
-                HStack(spacing: 12) {
-                    Button("Deny") {
-                        agentManager.approve(run, approved: false)
-                    }
-                    .buttonStyle(ClaudeIslandButtonStyle(tint: ClaudeIslandTheme.failed))
-
-                    Button("Approve") {
-                        agentManager.approve(run, approved: true)
-                    }
-                    .buttonStyle(ClaudeIslandButtonStyle(tint: ClaudeIslandTheme.running))
-                }
+                    .textSelection(.enabled)
             }
         }
     }
 
-    private func questionCard(_ question: QuestionRequest) -> some View {
-        DetailCard(title: "Reply Required") {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(question.prompt)
-                    .font(ClaudeIslandTheme.bodyFont)
-                    .foregroundStyle(.primary)
-
-                if let options = question.options, !options.isEmpty {
-                    HStack(spacing: 10) {
-                        ForEach(options, id: \.value) { option in
-                            Button(option.label) {
-                                agentManager.submitAnswer(option.value, for: run)
-                            }
-                            .buttonStyle(ClaudeIslandButtonStyle(tint: ClaudeIslandTheme.running))
-                        }
-                    }
+    private func binding(for host: CapabilityHost) -> Binding<Bool> {
+        Binding(
+            get: { selectedHosts.contains(host) },
+            set: { isSelected in
+                if isSelected {
+                    selectedHosts.insert(host)
                 } else {
-                    HStack(spacing: 12) {
-                        TextField(question.placeholder ?? "Reply", text: $draftAnswer)
-                            .textFieldStyle(.roundedBorder)
-
-                        Button("Send") {
-                            let answer = draftAnswer
-                            draftAnswer = ""
-                            agentManager.submitAnswer(answer, for: run)
-                        }
-                        .buttonStyle(ClaudeIslandButtonStyle(tint: ClaudeIslandTheme.running))
-                    }
+                    selectedHosts.remove(host)
                 }
+            }
+        )
+    }
+
+    private func syncSelectedHostsWithAvailability() {
+        let availableHosts = Set(capabilitiesManager.hostStatuses.filter { $0.isAvailable }.map(\.host))
+        if selectedHosts.isEmpty {
+            selectedHosts = availableHosts
+        } else {
+            selectedHosts = selectedHosts.intersection(availableHosts)
+            if selectedHosts.isEmpty {
+                selectedHosts = availableHosts
             }
         }
     }
 
-    private var metadataEntries: [(String, String)] {
-        [
-            ("Run ID", run.id),
-            ("Project", run.projectPath ?? "Unavailable"),
-            ("Linked Session", linkedSession?.label ?? "Not linked"),
-            ("Last Error", run.lastError ?? "None")
-        ]
+    private func syncSelectedCandidateWithPreview() {
+        guard let preview = capabilitiesManager.repositoryPreview else {
+            selectedCandidatePath = nil
+            return
+        }
+
+        if let selectedCandidatePath,
+           preview.candidates.contains(where: { $0.absolutePath == selectedCandidatePath }) {
+            return
+        }
+
+        selectedCandidatePath = preview.candidates.first?.absolutePath
     }
 
-    private var statusColor: Color {
-        switch run.status {
-        case .starting, .running: return ClaudeIslandTheme.running
-        case .waitingApproval, .waitingInput: return ClaudeIslandTheme.attention
-        case .completed: return ClaudeIslandTheme.completed
-        case .failed: return ClaudeIslandTheme.failed
-        case .idle: return ClaudeIslandTheme.muted
+    private func selectedCandidate(from preview: CapabilityRepositoryPreview) -> ResolvedCapabilityCandidate? {
+        if let selectedCandidatePath {
+            return preview.candidates.first(where: { $0.absolutePath == selectedCandidatePath })
+        }
+        return preview.candidates.first
+    }
+
+    private func healthColor(for health: CapabilityInstallHealth) -> Color {
+        switch health {
+        case .installed:
+            return ClaudeIslandTheme.completed
+        case .missing:
+            return ClaudeIslandTheme.attention
+        case .failed, .conflict:
+            return ClaudeIslandTheme.failed
         }
     }
 }
 
-private struct SessionDetailPanel: View {
+private struct SessionConfigCard: View {
     @ObservedObject var agentManager: AgentManager
     let session: Session
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(alignment: .top) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(session.label)
-                                .font(ClaudeIslandTheme.heroFont)
-                                .foregroundStyle(ClaudeIslandTheme.ink)
-
-                            Text(session.terminalType.displayName)
-                                .font(ClaudeIslandTheme.bodyFont)
-                                .foregroundStyle(.secondary)
-                        }
-
-                        Spacer(minLength: 16)
-
-                        StatusBadge(label: session.state.rawValue.capitalized, tint: stateColor)
-                    }
-
-                    HStack(spacing: 10) {
-                        InfoBadge(text: session.id)
-                        if let process = session.currentProcess {
-                            InfoBadge(text: process)
-                        }
+        DetailCard(title: session.label) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 10) {
+                    StatusBadge(label: session.state.rawValue.capitalized, tint: stateColor)
+                    InfoBadge(text: session.terminalType.displayName)
+                    if let process = session.currentProcess, !process.isEmpty {
+                        InfoBadge(text: process)
                     }
                 }
 
+                MetadataGrid(entries: [
+                    ("Session ID", session.id),
+                    ("Working Directory", session.workingDirectory ?? "Unavailable"),
+                    ("Window Title", session.windowTitle ?? "Unavailable"),
+                    ("Last Activity", session.lastActivity.formatted(date: .abbreviated, time: .shortened))
+                ])
+
                 HStack(spacing: 12) {
-                    Button("Focus Terminal") {
+                    Button("Focus") {
                         Task { await agentManager.focus(session) }
                     }
                     .buttonStyle(ClaudeIslandButtonStyle(tint: ClaudeIslandTheme.running))
@@ -517,19 +496,8 @@ private struct SessionDetailPanel: View {
                     .buttonStyle(ClaudeIslandButtonStyle(tint: ClaudeIslandTheme.failed))
                     .disabled(!agentManager.canInterrupt(session))
                 }
-
-                DetailCard(title: "Session Metadata") {
-                    MetadataGrid(entries: [
-                        ("Working Directory", session.workingDirectory ?? "Unavailable"),
-                        ("Window Title", session.windowTitle ?? "Unavailable"),
-                        ("Shell PID", session.shellPID.map(String.init) ?? "Unavailable"),
-                        ("Last Activity", session.lastActivity.formatted(date: .abbreviated, time: .shortened))
-                    ])
-                }
             }
-            .padding(28)
         }
-        .background(ClaudeIslandTheme.windowBackground)
     }
 
     private var stateColor: Color {
@@ -542,113 +510,43 @@ private struct SessionDetailPanel: View {
     }
 }
 
-private struct MetricCard: View {
-    let title: String
-    let value: String
-    let tint: Color
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title.uppercased())
-                .font(.system(size: 11, weight: .bold, design: .monospaced))
-                .foregroundStyle(.secondary)
-
-            Text(value)
-                .font(.system(size: 32, weight: .bold, design: .serif))
-                .foregroundStyle(ClaudeIslandTheme.ink)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(20)
-        .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [tint.opacity(0.22), Color.white.opacity(0.72)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-        )
-    }
-}
-
-private struct PathCard: View {
-    let title: String
-    let value: String
-
-    var body: some View {
-        DetailCard(title: title) {
-            Text(value)
-                .font(.system(size: 12, weight: .medium, design: .monospaced))
-                .foregroundStyle(.primary)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-}
-
-private struct OverviewRunCard: View {
+private struct RunStatusCard: View {
+    @ObservedObject var agentManager: AgentManager
     let run: AgentRun
-    let linkedSession: Session?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(run.title)
-                    .font(ClaudeIslandTheme.cardTitleFont)
-                    .foregroundStyle(.primary)
-
-                Spacer(minLength: 12)
-
-                StatusBadge(label: run.status.displayLabel, tint: tint)
-            }
-
-            if let latestMessage = run.latestMessage, !latestMessage.isEmpty {
-                Text(latestMessage)
-                    .font(ClaudeIslandTheme.bodyFont)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-            }
-
-            HStack(spacing: 10) {
-                InfoBadge(text: run.provider.displayName)
-                if let linkedSession {
-                    InfoBadge(text: linkedSession.label)
+        DetailCard(title: run.title) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 10) {
+                    StatusBadge(label: run.status.displayLabel, tint: statusColor)
+                    InfoBadge(text: run.provider.displayName)
+                    if let linked = agentManager.session(for: run) {
+                        InfoBadge(text: linked.label)
+                    }
                 }
-                InfoBadge(text: run.lastUpdated.formatted(date: .omitted, time: .shortened))
+
+                if let latestMessage = run.latestMessage, !latestMessage.isEmpty {
+                    Text(latestMessage)
+                        .font(ClaudeIslandTheme.bodyFont)
+                        .foregroundStyle(.primary)
+                }
+
+                MetadataGrid(entries: [
+                    ("Run ID", run.id),
+                    ("Project Path", run.projectPath ?? "Unavailable"),
+                    ("Last Updated", run.lastUpdated.formatted(date: .abbreviated, time: .shortened))
+                ])
             }
         }
-        .padding(18)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(Color.white.opacity(0.72))
-        )
     }
 
-    private var tint: Color {
+    private var statusColor: Color {
         switch run.status {
         case .starting, .running: return ClaudeIslandTheme.running
         case .waitingApproval, .waitingInput: return ClaudeIslandTheme.attention
         case .completed: return ClaudeIslandTheme.completed
         case .failed: return ClaudeIslandTheme.failed
         case .idle: return ClaudeIslandTheme.muted
-        }
-    }
-}
-
-private struct SectionHeader: View {
-    let title: String
-    let subtitle: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(ClaudeIslandTheme.sectionFont)
-                .foregroundStyle(ClaudeIslandTheme.ink)
-
-            Text(subtitle)
-                .font(ClaudeIslandTheme.bodyFont)
-                .foregroundStyle(.secondary)
         }
     }
 }
@@ -671,7 +569,7 @@ private struct EmptyStateCard: View {
         .padding(22)
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(Color.white.opacity(0.7))
+                .fill(Color.white.opacity(0.72))
         )
     }
 }
@@ -782,7 +680,6 @@ private enum ClaudeIslandTheme {
         endPoint: .bottomTrailing
     )
 
-    static let sidebarBackground = Color(red: 0.96, green: 0.94, blue: 0.89)
     static let ink = Color(red: 0.14, green: 0.17, blue: 0.15)
     static let running = Color(red: 0.09, green: 0.49, blue: 0.56)
     static let attention = Color(red: 0.86, green: 0.49, blue: 0.22)
@@ -794,5 +691,4 @@ private enum ClaudeIslandTheme {
     static let sectionFont = Font.system(size: 21, weight: .bold, design: .serif)
     static let cardTitleFont = Font.system(size: 18, weight: .bold, design: .serif)
     static let bodyFont = Font.system(size: 14, weight: .medium, design: .rounded)
-    static let sidebarTitleFont = Font.system(size: 13, weight: .semibold, design: .rounded)
 }

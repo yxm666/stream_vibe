@@ -6,7 +6,9 @@ final class SkillsManager: ObservableObject {
 
     @Published private(set) var hostStatuses: [SkillHostStatus] = []
     @Published private(set) var managedSkills: [ManagedSkill] = []
+    @Published private(set) var repositoryPreview: SkillRepositoryPreview?
     @Published private(set) var isInstalling = false
+    @Published private(set) var isResolvingPreview = false
     @Published var lastErrorMessage: String?
     @Published var lastStatusMessage = "Paste a GitHub repo to install a skill into native host directories."
 
@@ -20,9 +22,12 @@ final class SkillsManager: ObservableObject {
         var managedSkills: [ManagedSkill]
     }
 
-    private init(fileManager: FileManager = .default) {
+    init(
+        fileManager: FileManager = .default,
+        baseDirectory: URL = AppSupportPaths.baseDirectory
+    ) {
         self.fileManager = fileManager
-        let skillsRoot = AppSupportPaths.baseDirectory.appendingPathComponent("skills", isDirectory: true)
+        let skillsRoot = baseDirectory.appendingPathComponent("skills", isDirectory: true)
         self.stateURL = skillsRoot.appendingPathComponent("state.json", isDirectory: false)
         self.repositoriesDirectoryURL = skillsRoot.appendingPathComponent("repositories", isDirectory: true)
 
@@ -42,6 +47,35 @@ final class SkillsManager: ObservableObject {
     func refresh() {
         hostStatuses = ManagedSkillHost.allCases.map(detectHostStatus(for:))
         validateManagedSkills()
+    }
+
+    func previewRepository(from userInput: String) async {
+        let trimmed = userInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            repositoryPreview = nil
+            lastErrorMessage = "Enter a GitHub repository URL or owner/repo."
+            return
+        }
+
+        isResolvingPreview = true
+        lastErrorMessage = nil
+        defer { isResolvingPreview = false }
+
+        do {
+            let repository = try parseRepository(from: trimmed)
+            let checkoutURL = try ensureCheckout(for: repository)
+            let resources = try discoverSkillResources(in: checkoutURL, fallbackName: repository.repository)
+            repositoryPreview = SkillRepositoryPreview(
+                repository: repository,
+                checkoutPath: checkoutURL.path,
+                resources: resources,
+                resolvedAt: .now
+            )
+            lastStatusMessage = "Parsed \(resources.count) resource\(resources.count == 1 ? "" : "s") from \(repository.id)."
+        } catch {
+            repositoryPreview = nil
+            lastErrorMessage = error.localizedDescription
+        }
     }
 
     func installSkill(from userInput: String, on hosts: Set<ManagedSkillHost>) async {
@@ -80,6 +114,42 @@ final class SkillsManager: ObservableObject {
             )
             refresh()
             lastStatusMessage = "Installed \(resolved.name) to \(installations.count) host\(installations.count == 1 ? "" : "s")."
+        } catch {
+            lastErrorMessage = error.localizedDescription
+        }
+    }
+
+    func installPreview(
+        _ preview: SkillRepositoryPreview,
+        resource: ParsedSkillResource,
+        on hosts: Set<ManagedSkillHost>
+    ) async {
+        let availableHosts = Set(hostStatuses.filter { $0.isAvailable }.map(\.host))
+        let targetHosts = hosts.intersection(availableHosts)
+        guard !targetHosts.isEmpty else {
+            lastErrorMessage = "No supported host is available on this Mac yet."
+            return
+        }
+
+        isInstalling = true
+        lastErrorMessage = nil
+        defer { isInstalling = false }
+
+        do {
+            let resolved = ResolvedSkillRoot(name: resource.suggestedName, sourceURL: URL(fileURLWithPath: resource.absolutePath))
+            var installations: [ManagedSkillInstallation] = []
+            for host in targetHosts.sorted(by: { $0.displayName < $1.displayName }) {
+                let installation = try installResolvedSkill(resolved, on: host)
+                installations.append(installation)
+            }
+
+            upsertManagedSkill(
+                repository: preview.repository,
+                resolved: resolved,
+                installations: installations
+            )
+            refresh()
+            lastStatusMessage = "Installed \(resource.suggestedName) to \(installations.count) host\(installations.count == 1 ? "" : "s")."
         } catch {
             lastErrorMessage = error.localizedDescription
         }
@@ -290,21 +360,14 @@ final class SkillsManager: ObservableObject {
     }
 
     private func resolveSkillRoot(in checkoutURL: URL, fallbackName: String) throws -> ResolvedSkillRoot {
-        if containsSkillDefinition(at: checkoutURL) {
-            return ResolvedSkillRoot(name: sanitizedSkillName(fallbackName), sourceURL: checkoutURL)
+        let resources = try discoverSkillResources(in: checkoutURL, fallbackName: fallbackName)
+        guard let first = resources.first else {
+            throw SkillsManagerError.unsupportedRepository("No SKILL.md or AGENTS.md file was found in the repo.")
         }
-
-        let nestedSkillsDirectory = checkoutURL.appendingPathComponent("skills", isDirectory: true)
-        let nestedSkills = try discoverNestedSkillDirectories(in: nestedSkillsDirectory)
-
-        if nestedSkills.count == 1, let only = nestedSkills.first {
-            return ResolvedSkillRoot(name: sanitizedSkillName(only.lastPathComponent), sourceURL: only)
+        if resources.count > 1 {
+            throw SkillsManagerError.unsupportedRepository("This repo contains multiple skills. Parse first and choose one resource to install.")
         }
-        if nestedSkills.count > 1 {
-            throw SkillsManagerError.unsupportedRepository("This repo contains multiple skills. V1 supports one skill per install.")
-        }
-
-        throw SkillsManagerError.unsupportedRepository("No SKILL.md or AGENTS.md file was found in the repo.")
+        return ResolvedSkillRoot(name: first.suggestedName, sourceURL: URL(fileURLWithPath: first.absolutePath))
     }
 
     private func discoverNestedSkillDirectories(in directoryURL: URL) throws -> [URL] {
@@ -322,6 +385,48 @@ final class SkillsManager: ObservableObject {
         let agentsMarkdown = directoryURL.appendingPathComponent("AGENTS.md", isDirectory: false)
         return fileManager.fileExists(atPath: skillMarkdown.path)
             || fileManager.fileExists(atPath: agentsMarkdown.path)
+    }
+
+    private func discoverSkillResources(in checkoutURL: URL, fallbackName: String) throws -> [ParsedSkillResource] {
+        var resources: [ParsedSkillResource] = []
+
+        if let rootResource = makeParsedResource(at: checkoutURL, relativePath: ".", fallbackName: fallbackName) {
+            resources.append(rootResource)
+        }
+
+        let nestedSkillsDirectory = checkoutURL.appendingPathComponent("skills", isDirectory: true)
+        let nestedSkills = try discoverNestedSkillDirectories(in: nestedSkillsDirectory)
+        let nestedResources = nestedSkills.compactMap { directoryURL in
+            let relativePath = "skills/\(directoryURL.lastPathComponent)"
+            return makeParsedResource(at: directoryURL, relativePath: relativePath, fallbackName: directoryURL.lastPathComponent)
+        }
+
+        resources.append(contentsOf: nestedResources)
+        guard !resources.isEmpty else {
+            throw SkillsManagerError.unsupportedRepository("No SKILL.md or AGENTS.md file was found in the repo.")
+        }
+        return resources
+    }
+
+    private func makeParsedResource(at directoryURL: URL, relativePath: String, fallbackName: String) -> ParsedSkillResource? {
+        let skillMarkdown = directoryURL.appendingPathComponent("SKILL.md", isDirectory: false)
+        let agentsMarkdown = directoryURL.appendingPathComponent("AGENTS.md", isDirectory: false)
+
+        let definitionFileName: String
+        if fileManager.fileExists(atPath: skillMarkdown.path) {
+            definitionFileName = "SKILL.md"
+        } else if fileManager.fileExists(atPath: agentsMarkdown.path) {
+            definitionFileName = "AGENTS.md"
+        } else {
+            return nil
+        }
+
+        return ParsedSkillResource(
+            suggestedName: sanitizedSkillName(fallbackName),
+            relativePath: relativePath,
+            absolutePath: directoryURL.path,
+            definitionFileName: definitionFileName
+        )
     }
 
     private func sanitizedSkillName(_ raw: String) -> String {
