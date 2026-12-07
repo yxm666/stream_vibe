@@ -1,5 +1,7 @@
 # Stream Vibe
 
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+
 A macOS Dynamic Island-style overlay for managing AI coding agents and the terminal sessions behind them.
 
 ## Features
@@ -152,3 +154,7 @@ Stream Vibe uses those runtime values to determine:
 - where the compact bar should anchor horizontally on the current screen
 
 The bar then measures its own left and right content widths and clamps them into those system-provided regions, so it behaves more like a native notch-aware top bar on both notch and non-notch displays.
+
+## License
+
+Original Stream Vibe code is available under the [Apache License 2.0](LICENSE). Any third-party code, assets, and notices retain their respective license terms.
